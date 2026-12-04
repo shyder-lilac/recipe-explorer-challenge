@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Savora - Personalized Recipe Explorer</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<style>
+/* ---------- tokens ---------- */
+:root{
+  color-scheme: light;
+  --bg:#faf6ef; --surface:#fff; --surface-2:#f2eae0; --surface-3:#e9dfd2;
+  --ink:#241c15; --ink-2:#4a3f35; --muted:#7d7062;
+  --line:#e7ddcf; --line-2:#d6c8b6;
+  --accent:#d4552b; --accent-2:#b8431f; --accent-soft:#fbe4da;
+  --green:#2f6b47; --green-soft:#e2f0e6; --gold:#e0a100;
+  --shadow-sm:0 1px 2px rgba(60,40,20,.06);
+  --shadow:0 10px 30px -18px rgba(70,45,20,.35), 0 2px 6px rgba(70,45,20,.05);
+  --radius:18px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#14100c; --surface:#1e1813; --surface-2:#282019; --surface-3:#33291f;
+    --ink:#f6eee4; --ink-2:#d8cbbd; --muted:#a3968a;
+    --line:#2f261d; --line-2:#3d3125;
+    --accent:#ff7a4d; --accent-2:#ff9469; --accent-soft:#3a2118;
+    --green:#7bc79a; --green-soft:#1c2c22; --gold:#ffc94d;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+    --shadow:0 10px 30px -18px rgba(0,0,0,.8), 0 2px 6px rgba(0,0,0,.3);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink); background:var(--bg);
+  font:15.5px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(1100px 520px at 50% -240px, var(--accent-soft), transparent 70%);
+}
+h1,h2,h3{font-family:Georgia,"Iowan Old Style","Times New Roman",serif; font-weight:600; letter-spacing:-.015em}
+button{font:inherit; color:inherit}
+img{display:block}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+::selection{background:var(--accent-soft); color:var(--ink)}
+.wrap{max-width:1200px; margin:0 auto; padding:0 22px}
+.muted{color:var(--muted)}
+
+/* ---------- header ---------- */
+.topbar{
+  position:sticky; top:0; z-index:40;
+  background:color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{display:flex; align-items:center; gap:18px; padding:13px 22px; max-width:1200px; margin:0 auto}
+.brand{display:flex; align-items:center; gap:11px; flex-shrink:0}
+.logo{
+  width:44px; height:44px; border-radius:14px; display:grid; place-items:center;
+  background:linear-gradient(140deg,var(--accent-soft),var(--surface-2));
+  border:1px solid var(--line); font-size:23px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+}
+.brand h1{margin:0; font-size:23px; line-height:1.1}
+.brand p{margin:1px 0 0; font-size:11.5px; color:var(--muted); letter-spacing:.01em}
+.search-wrap{position:relative; flex:1; max-width:430px; margin-left:auto}
+.search-wrap svg{position:absolute; left:13px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--muted); pointer-events:none}
+#search{
+  width:100%; height:41px; padding:0 14px 0 38px; border-radius:999px;
+  border:1px solid var(--line); background:var(--surface); color:var(--ink);
+  font-size:14px; outline:none; transition:border-color .15s, box-shadow .15s;
+}
+#search:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+#search::placeholder{color:var(--muted)}
+.top-actions{display:flex; align-items:center; gap:10px; flex-shrink:0}
+.switch{display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:var(--ink-2); cursor:pointer; user-select:none}
+.switch input{position:absolute; opacity:0; width:0; height:0}
+.switch .track{
+  width:38px; height:22px; border-radius:999px; background:var(--surface-3);
+  border:1px solid var(--line-2); position:relative; transition:background .18s, border-color .18s; flex-shrink:0;
+}
+.switch .track::after{
+  content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+  background:var(--surface); box-shadow:var(--shadow-sm); transition:transform .18s;
+}
+.switch input:checked + .track{background:var(--green); border-color:var(--green)}
+.switch input:checked + .track::after{transform:translateX(16px); background:#fff}
+.switch input:focus-visible + .track{outline:2px solid var(--accent); outline-offset:2px}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  padding:8px 15px; border-radius:999px; border:1px solid var(--line);
+  background:var(--surface); color:var(--ink); font-weight:600; font-size:13.5px;
+  cursor:pointer; transition:background .15s, border-color .15s, transform .1s;
+  text-decoration:none; white-space:nowrap;
+}
+.btn:hover{background:var(--surface-2); border-color:var(--line-2)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.btn.primary:hover{background:var(--accent-2); border-color:var(--accent-2)}
+.btn.ghost{background:transparent; border-color:transparent}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn.sm{padding:6px 11px; font-size:12.5px}
+.btn[aria-expanded="true"]{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-2)}
+
+/* ---------- tabs ---------- */
+.tabs-row{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:22px 0 18px}
+.tabs{display:inline-flex; gap:3px; padding:4px; border-radius:999px; background:var(--surface-2); border:1px solid var(--line)}
+.tabs button{
+  padding:8px 16px; border:0; border-radius:999px; background:transparent;
+  color:var(--muted); font-weight:650; font-size:13.5px; cursor:pointer; transition:background .15s, color .15s;
+  display:inline-flex; align-items:center; gap:7px;
+}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm)}
+.tabs button:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.count{
+  min-width:19px; height:19px; padding:0 5px; border-radius:999px; display:inline-grid; place-items:center;
+  background:var(--accent-soft); color:var(--accent-2); font-size:11px; font-weight:700;
+}
+.profile-dot{width:7px; height:7px; border-radius:50%; background:var(--accent); display:none; margin-left:-2px}
+.profile-dot.on{display:inline-block}
+.view-head{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:6px 0 14px}
+.view-head h2{margin:0; font-size:26px}
+.view-head p{margin:2px 0 0; font-size:13px; color:var(--muted)}
+/* ---------- toolbar ---------- */
+.toolbar{
+  display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap;
+  background:var(--surface); border:1px solid var(--line); border-radius:16px;
+  padding:13px 15px; margin-bottom:16px; box-shadow:var(--shadow-sm);
+}
+.field{display:flex; flex-direction:column; gap:5px; min-width:118px}
+.field > span{font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted)}
+.field select{
+  height:35px; padding:0 30px 0 10px; border-radius:10px; border:1px solid var(--line);
+  background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%237d7062' fill='none' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center;
+  color:var(--ink); font:inherit; font-size:13px; appearance:none; cursor:pointer; outline:none;
+}
+.field select:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+.toolbar .spacer{flex:1}
+.toolbar .btn{align-self:flex-end}
+.status-line{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px; font-size:12.5px; color:var(--muted); min-height:20px}
+.live-pill{
+  display:inline-flex; align-items:center; gap:6px; padding:2px 9px; border-radius:999px;
+  background:var(--green-soft); color:var(--green); font-size:11px; font-weight:700;
+}
+.live-pill .pulse{width:6px; height:6px; border-radius:50%; background:currentColor; animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.spin{
+  width:12px; height:12px; border-radius:50%; border:2px solid var(--line-2);
+  border-top-color:var(--accent); animation:spin .8s linear infinite; display:inline-block;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- profile panel ---------- */
+.panel{
+  background:var(--surface); border:1px solid var(--line); border-radius:20px;
+  padding:20px 22px; margin-bottom:6px; box-shadow:var(--shadow);
+}
+.panel-head{display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:16px; flex-wrap:wrap}
+.panel-head h2{margin:0; font-size:21px}
+.panel-head p{margin:3px 0 0; font-size:12.5px; color:var(--muted)}
+.panel-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:18px 24px}
+.panel-grid fieldset{border:0; padding:0; margin:0; min-width:0}
+.panel-grid legend{
+  font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:8px; padding:0; display:flex; align-items:center; gap:8px;
+}
+.panel-grid legend output{color:var(--accent-2); letter-spacing:0; text-transform:none; font-size:12px}
+.panel-grid .wide{grid-column:1/-1}
+.chipset{display:flex; flex-wrap:wrap; gap:6px}
+.chip-toggle{
+  padding:5px 11px; border-radius:999px; border:1px solid var(--line); background:var(--surface);
+  color:var(--ink-2); font-size:12px; font-weight:600; cursor:pointer; transition:all .13s; text-transform:capitalize;
+}
+.chip-toggle:hover{border-color:var(--line-2); background:var(--surface-2)}
+.chip-toggle[aria-pressed="true"]{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-2)}
+.chip-toggle[aria-pressed="true"].avoid{background:#fdeaea; border-color:#d66; color:#a33}
+@media (prefers-color-scheme: dark){.chip-toggle[aria-pressed="true"].avoid{background:#3a1d1d; color:#ff9a9a; border-color:#a55}}
+.slider-row{display:grid; grid-template-columns:66px 1fr 22px; align-items:center; gap:10px; margin-bottom:7px}
+.slider-row label{font-size:12.5px; color:var(--ink-2)}
+.slider-row output{font-size:12px; color:var(--muted); text-align:right}
+input[type=range]{width:100%; accent-color:var(--accent); height:20px}
+.panel select{
+  width:100%; height:35px; padding:0 10px; border-radius:10px; border:1px solid var(--line);
+  background:var(--surface); color:var(--ink); font:inherit; font-size:13px; outline:none;
+}
+.panel-note{margin:14px 0 0; font-size:11.5px; color:var(--muted); border-top:1px dashed var(--line); padding-top:12px}
+
+/* ---------- grid + cards ---------- */
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(252px,1fr)); gap:17px}
+.card{
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+  overflow:hidden; display:flex; flex-direction:column; cursor:pointer; position:relative;
+  transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  box-shadow:var(--shadow-sm); text-align:left;
+}
+.card:hover{transform:translateY(-3px); box-shadow:var(--shadow); border-color:var(--line-2)}
+.card:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.card-media{
+  position:relative; aspect-ratio:16/10; display:grid; place-items:center; overflow:hidden;
+  background:linear-gradient(135deg,hsl(var(--hue) 46% 83%),hsl(calc(var(--hue) + 28) 52% 66%));
+}
+.card-media img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.card-media .emoji{font-size:54px; filter:drop-shadow(0 7px 14px rgba(0,0,0,.22)); transform:rotate(-4deg)}
+.card-media img + .emoji{display:none}
+.badge-row{position:absolute; top:9px; left:9px; display:flex; gap:5px; flex-wrap:wrap; max-width:70%}
+.badge{
+  padding:3px 8px; border-radius:999px; font-size:10.5px; font-weight:750; letter-spacing:.02em;
+  background:rgba(255,255,255,.9); color:#3a2a1a; backdrop-filter:blur(6px);
+  box-shadow:0 1px 3px rgba(0,0,0,.15); white-space:nowrap;
+}
+.badge.live{background:var(--accent); color:#fff}
+.badge.ready{background:var(--green); color:#fff}
+.badge.pick{background:rgba(20,16,12,.82); color:#ffe9c7}
+.heart{
+  position:absolute; top:8px; right:8px; width:33px; height:33px; border-radius:50%;
+  border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.82); backdrop-filter:blur(6px);
+  color:#8a4a4a; font-size:16px; line-height:1; display:grid; place-items:center; cursor:pointer;
+  transition:transform .12s, background .15s, color .15s; padding:0; z-index:2;
+}
+.heart:hover{transform:scale(1.1); background:#fff}
+.heart.on{color:#d33; background:#fff}
+@media (prefers-color-scheme: dark){.heart{background:rgba(20,16,12,.72); border-color:rgba(255,255,255,.15); color:#e0a0a0}.heart.on{background:#2a1717}}
+.card-body{padding:12px 14px 13px; display:flex; flex-direction:column; flex:1; gap:7px}
+.card-topline{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.eyebrow{font-size:10.5px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.match{
+  font-size:10.5px; font-weight:750; color:var(--accent-2); background:var(--accent-soft);
+  padding:2px 7px; border-radius:999px; flex-shrink:0;
+}
+.card h3{margin:0; font-size:17.5px; line-height:1.22; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.chips{display:flex; flex-wrap:wrap; gap:4px}
+.chip{font-size:10.5px; font-weight:600; padding:2.5px 7px; border-radius:999px; background:var(--surface-2); color:var(--ink-2); text-transform:capitalize; white-space:nowrap}
+.chip.diet{background:var(--green-soft); color:var(--green)}
+.pantry-note{font-size:11.5px; color:var(--muted); margin:0; line-height:1.4}
+.pantry-note strong{color:var(--green); font-weight:700}
+.card-foot{margin-top:auto; padding-top:9px; border-top:1px dashed var(--line); display:flex; align-items:center; justify-content:space-between; gap:8px}
+.kcal{font-size:11.5px; color:var(--muted); font-weight:600; white-space:nowrap}
+.stars{display:inline-flex; gap:1px}
+.stars .star{
+  border:0; background:transparent; padding:0 1px; font-size:15px; line-height:1; color:var(--line-2);
+  cursor:pointer; transition:transform .1s, color .12s;
+}
+.stars .star:hover{transform:scale(1.18); color:var(--gold)}
+.stars .star.on{color:var(--gold)}
+.stars .star:focus-visible{outline:2px solid var(--accent); outline-offset:1px; border-radius:4px}
+/* ---------- hero / pantry / empty ---------- */
+.hero{
+  position:relative; overflow:hidden; border-radius:22px; padding:24px 26px; margin-bottom:22px;
+  background:linear-gradient(135deg,var(--accent-soft),var(--surface) 62%);
+  border:1px solid var(--line);
+}
+.hero::after{
+  content:""; position:absolute; right:-40px; top:-60px; width:230px; height:230px; border-radius:50%;
+  background:radial-gradient(circle,var(--accent) 0%,transparent 68%); opacity:.13; pointer-events:none;
+}
+.hero h2{margin:0 0 5px; font-size:27px}
+.hero p{margin:0; font-size:13.5px; color:var(--ink-2); max-width:640px}
+.hero .tuned{margin-top:10px; font-size:12px; color:var(--muted)}
+.hero .tuned strong{color:var(--accent-2); font-weight:650}
+.section-label{display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:4px 0 12px}
+.section-label h3{margin:0; font-size:19px}
+.section-label span{font-size:12px; color:var(--muted)}
+.pantry-card{
+  background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px;
+  margin-bottom:18px; box-shadow:var(--shadow-sm);
+}
+.pantry-card h2{margin:0 0 3px; font-size:20px}
+.pantry-card .hint{margin:0 0 12px; font-size:12.5px; color:var(--muted)}
+#pantry-input{
+  width:100%; min-height:74px; resize:vertical; padding:11px 13px; border-radius:12px;
+  border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px; outline:none;
+}
+#pantry-input:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+.pantry-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; min-height:6px}
+.pantry-chip{
+  display:inline-flex; align-items:center; gap:5px; padding:3.5px 6px 3.5px 10px; border-radius:999px;
+  background:var(--green-soft); color:var(--green); font-size:11.5px; font-weight:650;
+}
+.pantry-chip button{
+  border:0; background:transparent; color:inherit; cursor:pointer; font-size:13px; line-height:1;
+  padding:1px 3px; border-radius:50%; opacity:.7;
+}
+.pantry-chip button:hover{opacity:1; background:rgba(0,0,0,.07)}
+.pantry-controls{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:12px; padding-top:12px; border-top:1px dashed var(--line)}
+.check{display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600; color:var(--ink-2); cursor:pointer}
+.check input{accent-color:var(--accent); width:15px; height:15px}
+.staples{font-size:11px; color:var(--muted)}
+.empty{
+  grid-column:1/-1; text-align:center; padding:44px 20px; border:1.5px dashed var(--line-2);
+  border-radius:18px; color:var(--muted); background:var(--surface);
+}
+.empty .big{font-size:38px; display:block; margin-bottom:8px; filter:grayscale(.2)}
+.empty h3{margin:0 0 5px; font-size:18px; color:var(--ink)}
+.empty p{margin:0; font-size:13px}
+.loading-cards{grid-column:1/-1; display:flex; align-items:center; gap:10px; padding:26px; color:var(--muted); font-size:13px}
+
+/* ---------- modal ---------- */
+dialog#recipe-modal{
+  border:0; padding:0; width:min(800px,94vw); max-height:90vh; border-radius:22px;
+  background:var(--surface); color:var(--ink); box-shadow:0 40px 100px -30px rgba(0,0,0,.55);
+  overflow:auto; overscroll-behavior:contain;
+}
+dialog#recipe-modal::backdrop{background:rgba(22,15,9,.58); backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+.modal-media{position:relative; height:235px; display:grid; place-items:center; overflow:hidden; background:linear-gradient(135deg,hsl(var(--hue) 46% 78%),hsl(calc(var(--hue) + 28) 52% 58%))}
+.modal-media img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.modal-media .emoji{font-size:76px; filter:drop-shadow(0 10px 18px rgba(0,0,0,.25)); transform:rotate(-4deg)}
+.modal-media img + .emoji{display:none}
+.modal-media::after{content:""; position:absolute; inset:0; background:linear-gradient(to top,rgba(15,10,6,.86) 0%,rgba(15,10,6,.35) 45%,transparent 75%)}
+.modal-heading{position:absolute; left:24px; right:24px; bottom:16px; z-index:2; color:#fff}
+.modal-heading .eyebrow{color:rgba(255,255,255,.82)}
+.modal-heading h2{margin:3px 0 4px; font-size:30px; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.modal-heading p{margin:0; font-size:12.5px; color:rgba(255,255,255,.88)}
+.modal-close{
+  position:absolute; top:12px; right:12px; z-index:3; width:36px; height:36px; border-radius:50%;
+  border:1px solid rgba(255,255,255,.4); background:rgba(20,14,9,.45); color:#fff;
+  backdrop-filter:blur(8px); cursor:pointer; font-size:16px; display:grid; place-items:center;
+}
+.modal-close:hover{background:rgba(20,14,9,.7)}
+.modal-body{padding:20px 24px 24px}
+.modal-actions{display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding-bottom:16px; border-bottom:1px dashed var(--line); margin-bottom:18px}
+.modal-actions .stars .star{font-size:22px}
+.modal-actions .btn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-2)}
+.modal-cols{display:grid; grid-template-columns:minmax(230px,1fr) 1.25fr; gap:26px}
+.modal-cols h3{font-size:16px; margin:0 0 10px; padding-bottom:7px; border-bottom:1px solid var(--line)}
+.ingredients{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px}
+.ingredients li{display:flex; align-items:flex-start; gap:8px; padding:5px 0; font-size:13.5px; border-bottom:1px dotted var(--line)}
+.ingredients li:last-child{border-bottom:0}
+.ingredients .dot{width:8px; height:8px; border-radius:50%; margin-top:6px; flex-shrink:0; background:var(--line-2)}
+.ingredients li.have .dot{background:var(--green)}
+.ingredients li.have .ing-name{color:var(--ink-2)}
+.ingredients .ing-name{flex:1}
+.ingredients .ing-qty{color:var(--muted); font-size:12px; text-align:right; white-space:nowrap}
+.steps{margin:0; padding:0; list-style:none; counter-reset:step; display:flex; flex-direction:column; gap:12px}
+.steps li{counter-increment:step; position:relative; padding-left:32px; font-size:13.5px; line-height:1.55; color:var(--ink-2)}
+.steps li::before{
+  content:counter(step); position:absolute; left:0; top:-1px; width:23px; height:23px; border-radius:50%;
+  background:var(--accent-soft); color:var(--accent-2); font-size:11.5px; font-weight:750;
+  display:grid; place-items:center;
+}
+.nutrition{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:22px}
+.nutri-tile{background:var(--surface-2); border-radius:12px; padding:9px 11px; text-align:center}
+.nutri-tile b{display:block; font-size:15px; color:var(--ink)}
+.nutri-tile span{font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700}
+.source-note{margin:16px 0 0; font-size:11.5px; color:var(--muted)}
+.pantry-hint{margin:0 0 12px; font-size:12px; color:var(--muted); background:var(--surface-2); padding:8px 11px; border-radius:10px}
+
+/* ---------- shopping list ---------- */
+.shop-toolbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px}
+.shop-toolbar .spacer{flex:1}
+.btn.danger{color:#b23b3b}
+@media (prefers-color-scheme: dark){.btn.danger{color:#ff9a9a}}
+.shop-list{
+  list-style:none; margin:0; padding:0; background:var(--surface); border:1px solid var(--line);
+  border-radius:18px; overflow:hidden; box-shadow:var(--shadow-sm);
+}
+.shop-item{
+  display:grid; grid-template-columns:minmax(150px,1.4fr) auto minmax(0,1fr) 30px;
+  gap:12px; align-items:center; padding:11px 16px; border-bottom:1px solid var(--line);
+}
+.shop-item:last-child{border-bottom:0}
+.shop-check{display:flex; align-items:center; gap:10px; cursor:pointer; min-width:0}
+.shop-check input{width:17px; height:17px; accent-color:var(--accent); flex-shrink:0}
+.shop-name{font-weight:600; font-size:14px; text-transform:capitalize; overflow:hidden; text-overflow:ellipsis}
+.shop-item.done .shop-name{text-decoration:line-through; color:var(--muted); font-weight:500}
+.shop-qty{font-size:12.5px; color:var(--ink-2); white-space:nowrap}
+.shop-from{font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.shop-del{
+  border:0; background:transparent; color:var(--muted); cursor:pointer; font-size:13px;
+  width:26px; height:26px; border-radius:50%; display:grid; place-items:center; padding:0;
+}
+.shop-del:hover{background:var(--surface-2); color:var(--accent)}
+.shop-empty{padding:46px 20px; text-align:center; color:var(--muted)}
+.shop-empty .big{font-size:36px; display:block; margin-bottom:8px}
+.shop-empty h3{margin:0 0 4px; color:var(--ink); font-size:18px}
+.shop-empty p{margin:0; font-size:13px}
+@media (max-width:640px){
+  .shop-item{grid-template-columns:1fr auto 28px; row-gap:3px; padding:10px 13px}
+  .shop-from{grid-column:1/-1; padding-left:27px; white-space:normal}
+  .shop-qty{font-size:11.5px}
+}
+
+/* ---------- cook mode ---------- */
+dialog#cook-modal{
+  border:0; padding:0; width:min(980px,96vw); height:min(88vh,900px); max-height:92vh;
+  border-radius:22px; background:var(--surface); color:var(--ink);
+  box-shadow:0 40px 100px -30px rgba(0,0,0,.6); overflow:hidden;
+  display:none; flex-direction:column;
+}
+dialog#cook-modal[open]{display:flex}
+dialog#cook-modal::backdrop{background:rgba(22,15,9,.72); backdrop-filter:blur(4px)}
+.cook-top{display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:18px 22px 12px}
+.cook-top .eyebrow{color:var(--accent-2)}
+.cook-top h2{margin:2px 0 0; font-size:24px}
+.cook-progress{height:4px; background:var(--surface-2); flex-shrink:0}
+.cook-progress span{display:block; height:100%; background:var(--accent); transition:width .25s ease}
+.cook-body{flex:1; display:grid; grid-template-columns:270px 1fr; gap:28px; padding:20px 24px; overflow:hidden}
+.cook-ing{overflow:auto; max-height:100%; padding-right:4px}
+.cook-ing summary{
+  cursor:pointer; font-weight:750; font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+  color:var(--muted); margin-bottom:8px;
+}
+.cook-ing summary span{font-weight:500; text-transform:none; letter-spacing:0; margin-left:6px}
+.cook-ing ul{list-style:none; margin:0; padding:0}
+.cook-ing li{border-bottom:1px dotted var(--line); padding:5px 0}
+.cook-ing label{display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer}
+.cook-ing input{accent-color:var(--green); width:15px; height:15px; flex-shrink:0}
+.cook-ing em{margin-left:auto; font-style:normal; color:var(--muted); font-size:11.5px; text-align:right}
+.cook-ing li.have span{color:var(--green)}
+.cook-ing li.used span{text-decoration:line-through; color:var(--muted)}
+.cook-step{display:flex; flex-direction:column; justify-content:center; min-height:280px; overflow:auto}
+.step-count{font-size:11px; font-weight:750; letter-spacing:.1em; text-transform:uppercase; color:var(--accent-2); margin:0 0 12px}
+.step-text{font-size:clamp(20px,2.6vw,29px); line-height:1.5; margin:0; font-weight:450; letter-spacing:-.01em; max-width:62ch}
+.cook-timer{margin-top:26px; display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+.timer-display{font-variant-numeric:tabular-nums; font-size:24px; font-weight:700; color:var(--accent-2); min-width:70px}
+.cook-foot{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 22px; border-top:1px solid var(--line); background:var(--surface); flex-shrink:0}
+.cook-hint{font-size:11.5px; color:var(--muted)}
+.cook-foot .btn[disabled]{opacity:.4; pointer-events:none}
+@media (max-width:760px){
+  dialog#cook-modal{width:100vw; height:100vh; max-height:100vh; border-radius:0}
+  .cook-body{grid-template-columns:1fr; gap:14px; padding:16px; overflow:auto}
+  .cook-step{min-height:0; overflow:visible}
+  .cook-ing{max-height:none; overflow:visible}
+  .cook-ing{background:var(--surface-2); border-radius:12px; padding:10px 12px}
+  .cook-ing[open] ul{max-height:150px; overflow:auto}
+  .cook-hint{display:none}
+  .cook-top h2{font-size:20px}
+  .step-text{font-size:21px}
+}
+
+/* ---------- toast + footer ---------- */
+#toast{
+  position:fixed; left:50%; bottom:26px; transform:translate(-50%,18px); z-index:100;
+  background:var(--ink); color:var(--bg); padding:10px 18px; border-radius:999px;
+  font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s;
+  box-shadow:0 12px 30px -10px rgba(0,0,0,.4); max-width:90vw; text-align:center;
+}
+#toast.show{opacity:1; transform:translate(-50%,0)}
+footer{border-top:1px solid var(--line); margin-top:46px; padding:22px 0 34px; font-size:12px; color:var(--muted)}
+footer .wrap{display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap}
+
+/* ---------- responsive ---------- */
+@media (max-width:860px){
+  .topbar-inner{flex-wrap:wrap; gap:10px 14px}
+  .search-wrap{order:3; flex-basis:100%; max-width:none; margin-left:0}
+  .top-actions{margin-left:auto}
+  .modal-cols{grid-template-columns:1fr}
+  .modal-media{height:200px}
+  .modal-heading h2{font-size:24px}
+}
+@media (max-width:560px){
+  .wrap{padding:0 15px}
+  .topbar-inner{padding:11px 15px}
+  .brand p{display:none}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(215px,1fr)); gap:13px}
+  .toolbar{padding:11px}
+  .field{flex:1 1 40%; min-width:0}
+  .tabs{width:100%; justify-content:space-between}
+  .tabs button{padding:8px 11px; font-size:12.5px}
+  .nutrition{grid-template-columns:repeat(2,1fr)}
+  .modal-body{padding:16px 17px 20px}
+  .hero{padding:19px}
+  .hero h2{font-size:23px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important; transition-duration:.001ms!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🍳</span>
+      <div>
+        <h1>Savora</h1>
+        <p>Cook what you love, with what you have.</p>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search recipes, cuisines, ingredients…" aria-label="Search recipes" autocomplete="off">
+    </div>
+    <div class="top-actions">
+      <span id="live-status" class="muted" style="font-size:11.5px" aria-live="polite"></span>
+      <label class="switch" title="Load recipes from TheMealDB">
+        <input type="checkbox" id="live-toggle">
+        <span class="track" aria-hidden="true"></span>
+        <span>Live recipes</span>
+      </label>
+      <button type="button" class="btn ghost" id="profile-toggle" aria-expanded="false" aria-controls="profile-panel">
+        Taste profile <span class="profile-dot" id="profile-dot" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel" id="profile-panel" hidden aria-label="Taste profile">
+    <div class="panel-head">
+      <div>
+        <h2>Your taste profile</h2>
+        <p>Used to rank every recipe. Ratings you give adjust this automatically.</p>
+      </div>
+      <button type="button" class="btn ghost sm" id="reset-profile">Reset profile</button>
+    </div>
+    <div class="panel-grid">
+      <fieldset>
+        <legend>Cuisines you love</legend>
+        <div class="chipset" id="cuisine-chips"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Diet</legend>
+        <div class="chipset" id="diet-chips"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Avoid</legend>
+        <div class="chipset" id="allergen-chips"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Max cook time <output id="maxtime-out">60 min</output></legend>
+        <input type="range" id="maxtime" min="15" max="120" step="5" value="60" aria-label="Maximum cook time in minutes">
+      </fieldset>
+      <fieldset>
+        <legend>Skill level</legend>
+        <select id="skill" aria-label="Cooking skill level">
+          <option value="any">No preference</option>
+          <option value="beginner">Beginner</option>
+          <option value="comfortable">Comfortable</option>
+          <option value="confident">Confident</option>
+        </select>
+      </fieldset>
+      <fieldset class="wide">
+        <legend>Flavour balance</legend>
+        <div id="flavor-sliders"></div>
+      </fieldset>
+    </div>
+    <p class="panel-note">Allergies are hard filters: recipes containing anything you avoid are hidden. Diet choices are filters too. Everything stays in this browser.</p>
+  </section>
+
+  <div class="tabs-row">
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" data-view="explore" aria-selected="true">Explore</button>
+      <button type="button" role="tab" data-view="foryou" aria-selected="false">For you</button>
+      <button type="button" role="tab" data-view="pantry" aria-selected="false">Pantry</button>
+      <button type="button" role="tab" data-view="favorites" aria-selected="false">Favorites <span class="count" id="fav-count">0</span></button>
+      <button type="button" role="tab" data-view="shopping" aria-selected="false">Shopping <span class="count" id="shop-count">0</span></button>
+    </nav>
+  </div>
+
+  <section data-view-panel="explore">
+    <div class="toolbar">
+      <label class="field"><span>Cuisine</span><select id="f-cuisine"><option value="all">Any cuisine</option></select></label>
+      <label class="field"><span>Diet</span><select id="f-diet"><option value="all">Any diet</option></select></label>
+      <label class="field"><span>Time</span><select id="f-time">
+        <option value="any">Any time</option>
+        <option value="20">20 min or less</option>
+        <option value="30">30 min or less</option>
+        <option value="45">45 min or less</option>
+        <option value="60">60 min or less</option>
+        <option value="90">90 min or less</option>
+      </select></label>
+      <label class="field"><span>Difficulty</span><select id="f-difficulty">
+        <option value="all">Any level</option>
+        <option value="Easy">Easy</option>
+        <option value="Medium">Medium</option>
+        <option value="Hard">Hard</option>
+      </select></label>
+      <label class="field"><span>Sort</span><select id="f-sort">
+        <option value="match">Best match</option>
+        <option value="time">Quickest</option>
+        <option value="rating">My rating</option>
+        <option value="az">A to Z</option>
+      </select></label>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost sm" id="reset-filters">Clear</button>
+      <button type="button" class="btn sm" id="surprise">🎲 Surprise me</button>
+    </div>
+    <div class="status-line" id="explore-status" aria-live="polite"></div>
+    <div class="grid" id="explore-grid"></div>
+  </section>
+
+  <section data-view-panel="foryou" hidden>
+    <div class="hero">
+      <p class="eyebrow">Personalized feed</p>
+      <h2>Picked for your palate</h2>
+      <p>Weekly picks are seeded from your taste profile and re-rolled every Monday. The list below re-ranks instantly as you rate recipes.</p>
+      <p class="tuned" id="foryou-summary"></p>
+    </div>
+    <div class="section-label"><h3 id="weekly-title">Your weekly picks</h3><span>3 recipes, refreshed Monday</span></div>
+    <div class="grid" id="weekly-grid"></div>
+    <div class="section-label" style="margin-top:26px"><h3>Top matches for you</h3><span id="foryou-count"></span></div>
+    <div class="grid" id="foryou-grid"></div>
+  </section>
+
+  <section data-view-panel="pantry" hidden>
+    <div class="pantry-card">
+      <h2>What is in your kitchen?</h2>
+      <p class="hint">List ingredients separated by commas. We will rank recipes by what you can make right now.</p>
+      <textarea id="pantry-input" placeholder="e.g. eggs, spinach, rice, onion, coconut milk, chickpeas" aria-label="Ingredients you have"></textarea>
+      <div class="pantry-chips" id="pantry-chips"></div>
+      <div class="pantry-controls">
+        <label class="check"><input type="checkbox" id="only-can-make"> Only show recipes I can cook now</label>
+        <span class="staples">Salt, pepper, oil and water are assumed.</span>
+      </div>
+    </div>
+    <div class="status-line" id="pantry-status" aria-live="polite"></div>
+    <div class="grid" id="pantry-grid"></div>
+  </section>
+
+  <section data-view-panel="favorites" hidden>
+    <div class="view-head">
+      <div>
+        <h2>Saved recipes</h2>
+        <p>Your favorites get a boost in every ranking, including the weekly picks.</p>
+      </div>
+      <button type="button" class="btn ghost sm" data-view="foryou">See your picks →</button>
+    </div>
+    <div class="grid" id="favorites-grid"></div>
+  </section>
+
+  <section data-view-panel="shopping" hidden>
+    <div class="view-head">
+      <div>
+        <h2>Shopping list</h2>
+        <p>Add ingredients from any recipe, then copy or export the list.</p>
+      </div>
+    </div>
+    <div class="shop-toolbar">
+      <button type="button" class="btn sm" id="shop-copy">Copy list</button>
+      <button type="button" class="btn sm primary" id="shop-download">Download .txt</button>
+      <button type="button" class="btn ghost sm" id="shop-csv">Export .csv</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost sm" id="shop-clear-checked">Clear checked</button>
+      <button type="button" class="btn ghost sm danger" id="shop-clear-all">Clear all</button>
+    </div>
+    <div class="status-line" id="shop-status" aria-live="polite"></div>
+    <ul class="shop-list" id="shop-list"></ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Savora · a personalized recipe explorer. Preferences and ratings stay in your browser.</span>
+    <span>Live recipes from <a href="https://www.themealdb.com" target="_blank" rel="noopener">TheMealDB</a>.</span>
+  </div>
+</footer>
+
+<dialog id="recipe-modal" aria-labelledby="modal-title"></dialog>
+<dialog id="cook-modal" aria-labelledby="cook-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* =========================================================
+   Savora - single-file personalized recipe explorer
+   ========================================================= */
+
+/* ---------- curated recipe dataset ---------- */
+const RECIPES = [
+  {
+    id:'lemon-herb-chicken', name:'Lemon Herb Chicken', emoji:'🍗', cuisine:'Mediterranean',
+    time:35, difficulty:'Easy', servings:4,
+    diets:['gluten-free','high-protein','low-carb'], allergens:[],
+    flavor:{spicy:0,sweet:1,savory:4,sour:3,fresh:4},
+    nutrition:{cal:420,protein:38,carbs:12,fat:24},
+    ingredients:[['chicken thighs','1.5 lb'],['lemon','2'],['garlic','4 cloves'],['olive oil','3 tbsp'],['dried oregano','2 tsp'],['salt','1 tsp'],['black pepper','1/2 tsp'],['fresh parsley','1/4 cup']],
+    steps:[
+      'Whisk olive oil, lemon juice and zest, minced garlic, oregano, salt and pepper in a bowl.',
+      'Add the chicken thighs and turn to coat; rest 10 minutes (or up to 2 hours chilled).',
+      'Heat a large skillet over medium-high. Sear the chicken 6-7 minutes per side until golden and cooked through.',
+      'Rest 5 minutes, then slice. Spoon the pan juices over the top and finish with parsley.'
+    ]
+  },
+  {
+    id:'greek-salad', name:'Village Greek Salad', emoji:'🥗', cuisine:'Greek',
+    time:15, difficulty:'Easy', servings:4,
+    diets:['vegetarian','gluten-free','low-carb'], allergens:['dairy'],
+    flavor:{spicy:0,sweet:1,savory:4,sour:3,fresh:5},
+    nutrition:{cal:320,protein:8,carbs:14,fat:26},
+    ingredients:[['ripe tomatoes','4'],['cucumber','1'],['red onion','1/2'],['kalamata olives','1/2 cup'],['feta','6 oz'],['olive oil','4 tbsp'],['red wine vinegar','1 tbsp'],['dried oregano','1 tsp']],
+    steps:[
+      'Cut the tomatoes into wedges, slice the cucumber into half-moons and thinly slice the red onion.',
+      'Combine the vegetables and olives in a large bowl.',
+      'Whisk olive oil, red wine vinegar, oregano, salt and pepper; pour over the salad.',
+      'Top with feta and a final pinch of oregano.'
+    ]
+  },
+  {
+    id:'chicken-souvlaki', name:'Chicken Souvlaki', emoji:'🥙', cuisine:'Greek',
+    time:30, difficulty:'Easy', servings:4,
+    diets:['high-protein'], allergens:['gluten','dairy'],
+    flavor:{spicy:0,sweet:1,savory:4,sour:3,fresh:4},
+    nutrition:{cal:480,protein:40,carbs:38,fat:18},
+    ingredients:[['chicken breast','1.5 lb'],['greek yogurt','1 cup'],['cucumber','1'],['garlic','2 cloves'],['lemon','1'],['dried oregano','2 tsp'],['olive oil','2 tbsp'],['pita bread','4']],
+    steps:[
+      'Whisk yogurt, lemon juice, garlic, oregano and 1 tbsp olive oil; add cubed chicken and marinate 15 minutes.',
+      'Grate the cucumber, squeeze it dry, and stir into the remaining yogurt with a pinch of salt for tzatziki.',
+      'Thread the chicken onto skewers (or cook in a hot skillet) 4-5 minutes per side.',
+      'Warm the pitas, then fill with chicken, tzatziki, tomato and onion.'
+    ]
+  },
+  {
+    id:'falafel-bowl', name:'Falafel Bowl', emoji:'🧆', cuisine:'Middle Eastern',
+    time:40, difficulty:'Medium', servings:4,
+    diets:['vegetarian','vegan','dairy-free'], allergens:['gluten','sesame'],
+    flavor:{spicy:1,sweet:1,savory:4,sour:3,fresh:4},
+    nutrition:{cal:520,protein:18,carbs:62,fat:22},
+    ingredients:[['chickpeas','2 cans'],['fresh parsley','1 cup'],['cilantro','1/2 cup'],['garlic','3 cloves'],['ground cumin','2 tsp'],['flour','3 tbsp'],['tahini','1/3 cup'],['lemon','1'],['pita bread','2'],['cucumber','1'],['tomato','2']],
+    steps:[
+      'Drain and rinse the chickpeas; pulse with parsley, cilantro, garlic, cumin, salt and flour until crumbly but holding together.',
+      'Shape into 12 small patties and chill 10 minutes.',
+      'Pan-fry in half an inch of oil, 3-4 minutes per side, until deep golden.',
+      'Whisk tahini with lemon juice and water for the sauce. Build bowls with pita, salad and falafel.'
+    ]
+  },
+  {
+    id:'shakshuka', name:'Shakshuka', emoji:'🍳', cuisine:'Middle Eastern',
+    time:30, difficulty:'Easy', servings:3,
+    diets:['vegetarian','gluten-free'], allergens:['eggs'],
+    flavor:{spicy:2,sweet:2,savory:4,sour:2,fresh:4},
+    nutrition:{cal:310,protein:16,carbs:18,fat:20},
+    ingredients:[['eggs','6'],['crushed tomatoes','28 oz'],['onion','1'],['bell pepper','1'],['garlic','3 cloves'],['ground cumin','1 tsp'],['paprika','1 tsp'],['chili flakes','1/2 tsp'],['olive oil','2 tbsp'],['fresh parsley','1/4 cup']],
+    steps:[
+      'Heat olive oil in a skillet; soften the onion and pepper for 6 minutes.',
+      'Add garlic, cumin, paprika and chili flakes; cook 1 minute.',
+      'Pour in the tomatoes, season, and simmer 10 minutes until thickened.',
+      'Make six wells, crack in the eggs, cover and cook 6-8 minutes. Finish with parsley.'
+    ]
+  },
+  {
+    id:'aglio-e-olio', name:'Spaghetti Aglio e Olio', emoji:'🍝', cuisine:'Italian',
+    time:20, difficulty:'Easy', servings:2,
+    diets:['vegetarian','vegan','dairy-free'], allergens:['gluten'],
+    flavor:{spicy:1,sweet:0,savory:4,sour:1,fresh:3},
+    nutrition:{cal:480,protein:12,carbs:68,fat:18},
+    ingredients:[['spaghetti','8 oz'],['garlic','5 cloves'],['olive oil','1/3 cup'],['chili flakes','1/2 tsp'],['fresh parsley','1/4 cup'],['salt','1 tsp'],['black pepper','1/2 tsp']],
+    steps:[
+      'Boil the spaghetti in well-salted water until al dente; reserve 1 cup of pasta water.',
+      'Gently sizzle sliced garlic and chili flakes in olive oil until fragrant, not browned.',
+      'Add the pasta and a splash of pasta water; toss vigorously until glossy.',
+      'Season, fold in parsley and serve immediately.'
+    ]
+  },
+  {
+    id:'mushroom-risotto', name:'Creamy Mushroom Risotto', emoji:'🍄', cuisine:'Italian',
+    time:40, difficulty:'Medium', servings:4,
+    diets:['vegetarian','gluten-free'], allergens:['dairy'],
+    flavor:{spicy:0,sweet:1,savory:4,sour:1,fresh:2},
+    nutrition:{cal:520,protein:14,carbs:72,fat:20},
+    ingredients:[['arborio rice','1.5 cups'],['mushrooms','12 oz'],['onion','1'],['garlic','2 cloves'],['white wine','1/2 cup'],['vegetable stock','5 cups'],['parmesan','2/3 cup'],['butter','3 tbsp'],['fresh thyme','1 tsp']],
+    steps:[
+      'Sauté sliced mushrooms in half the butter until golden; set aside.',
+      'Soften the onion and garlic in the same pan, then stir in the rice and toast 1 minute.',
+      'Add the wine and stir until absorbed. Ladle in warm stock one cup at a time, stirring, until creamy (about 20 minutes).',
+      'Fold in the mushrooms, remaining butter, parmesan and thyme.'
+    ]
+  },
+  {
+    id:'margherita-pizza', name:'Margherita Pizza', emoji:'🍕', cuisine:'Italian',
+    time:90, difficulty:'Medium', servings:2,
+    diets:['vegetarian'], allergens:['gluten','dairy'],
+    flavor:{spicy:0,sweet:2,savory:4,sour:2,fresh:3},
+    nutrition:{cal:620,protein:24,carbs:78,fat:24},
+    ingredients:[['bread flour','2.5 cups'],['instant yeast','1 tsp'],['warm water','1 cup'],['salt','1 tsp'],['crushed tomatoes','1 cup'],['mozzarella','8 oz'],['fresh basil','1/2 cup'],['olive oil','2 tbsp']],
+    steps:[
+      'Mix flour, yeast, salt and water into a soft dough; knead 8 minutes.',
+      'Cover and rise 60 minutes, until doubled.',
+      'Heat the oven to 500F with a baking sheet inside. Stretch the dough into two rounds.',
+      'Top with crushed tomatoes, mozzarella and olive oil. Bake 10-12 minutes; finish with basil.'
+    ]
+  },
+  {
+    id:'pesto-pasta', name:'Lemon Pesto Pasta', emoji:'🌿', cuisine:'Italian',
+    time:20, difficulty:'Easy', servings:2,
+    diets:['vegetarian'], allergens:['gluten','dairy','nuts'],
+    flavor:{spicy:0,sweet:1,savory:4,sour:2,fresh:4},
+    nutrition:{cal:560,protein:16,carbs:62,fat:28},
+    ingredients:[['pasta','8 oz'],['fresh basil','2 cups'],['pine nuts','1/3 cup'],['parmesan','1/2 cup'],['garlic','2 cloves'],['olive oil','1/2 cup'],['lemon','1/2']],
+    steps:[
+      'Cook the pasta until al dente, reserving 1/2 cup of water.',
+      'Blend basil, pine nuts, parmesan, garlic, lemon juice and olive oil into a loose pesto.',
+      'Toss the hot pasta with the pesto, loosening with pasta water.',
+      'Season and serve with extra parmesan.'
+    ]
+  },
+  {
+    id:'minestrone', name:'Everyday Minestrone', emoji:'🥕', cuisine:'Italian',
+    time:45, difficulty:'Easy', servings:6,
+    diets:['vegetarian','vegan','dairy-free'], allergens:['gluten'],
+    flavor:{spicy:0,sweet:1,savory:3,sour:1,fresh:4},
+    nutrition:{cal:260,protein:9,carbs:42,fat:6},
+    ingredients:[['onion','1'],['carrot','2'],['celery','2 stalks'],['zucchini','1'],['garlic','3 cloves'],['diced tomatoes','14 oz'],['cannellini beans','1 can'],['small pasta','1/2 cup'],['vegetable stock','6 cups'],['dried oregano','1 tsp']],
+    steps:[
+      'Sweat the onion, carrot and celery in olive oil for 8 minutes.',
+      'Add garlic, zucchini and oregano; cook 2 minutes.',
+      'Add tomatoes, beans, stock and pasta; simmer 15 minutes until the pasta is tender.',
+      'Season and serve with a drizzle of olive oil.'
+    ]
+  },
+  {
+    id:'chicken-tikka-masala', name:'Chicken Tikka Masala', emoji:'🍛', cuisine:'Indian',
+    time:50, difficulty:'Medium', servings:4,
+    diets:['high-protein','gluten-free'], allergens:['dairy'],
+    flavor:{spicy:3,sweet:2,savory:4,sour:2,fresh:3},
+    nutrition:{cal:540,protein:42,carbs:18,fat:32},
+    ingredients:[['chicken breast','1.5 lb'],['greek yogurt','1/2 cup'],['garam masala','2 tsp'],['ground cumin','1 tsp'],['paprika','1 tsp'],['onion','1'],['garlic','3 cloves'],['ginger','1 tbsp'],['tomato puree','2 cups'],['heavy cream','1/2 cup'],['butter','2 tbsp'],['cilantro','1/4 cup']],
+    steps:[
+      'Marinate cubed chicken in yogurt, garam masala, cumin and paprika for 15 minutes.',
+      'Sear the chicken in batches until browned; set aside.',
+      'Soften onion, garlic and ginger in butter, add tomato puree and spices, and simmer 10 minutes.',
+      'Return the chicken, stir in cream and simmer 5 minutes. Finish with cilantro.'
+    ]
+  },
+  {
+    id:'chana-masala', name:'Chana Masala', emoji:'🫘', cuisine:'Indian',
+    time:35, difficulty:'Easy', servings:4,
+    diets:['vegetarian','vegan','gluten-free','dairy-free'], allergens:[],
+    flavor:{spicy:2,sweet:1,savory:4,sour:2,fresh:3},
+    nutrition:{cal:380,protein:16,carbs:52,fat:12},
+    ingredients:[['chickpeas','2 cans'],['onion','1'],['garlic','3 cloves'],['ginger','1 tbsp'],['tomato','2'],['ground cumin','1 tsp'],['ground coriander','1 tsp'],['turmeric','1/2 tsp'],['garam masala','1 tsp'],['chili powder','1/2 tsp'],['vegetable oil','2 tbsp'],['cilantro','1/4 cup']],
+    steps:[
+      'Sauté the onion in oil until golden, about 8 minutes.',
+      'Add garlic, ginger, chili and ground spices; cook 1 minute.',
+      'Add tomatoes and chickpeas; simmer 15 minutes, mashing a few chickpeas to thicken.',
+      'Season with garam masala, lemon and cilantro.'
+    ]
+  },
+  {
+    id:'palak-paneer', name:'Palak Paneer', emoji:'🥬', cuisine:'Indian',
+    time:40, difficulty:'Medium', servings:4,
+    diets:['vegetarian','gluten-free'], allergens:['dairy'],
+    flavor:{spicy:1,sweet:1,savory:4,sour:1,fresh:3},
+    nutrition:{cal:420,protein:22,carbs:20,fat:28},
+    ingredients:[['spinach','16 oz'],['paneer','14 oz'],['onion','1'],['garlic','3 cloves'],['ginger','1 tbsp'],['tomato','2'],['ground cumin','1 tsp'],['garam masala','1 tsp'],['heavy cream','1/4 cup'],['vegetable oil','2 tbsp']],
+    steps:[
+      'Blanch the spinach 1 minute, drain, and blend to a coarse puree.',
+      'Sauté onion, garlic and ginger; add tomatoes and spices and cook 5 minutes.',
+      'Stir in the spinach puree and simmer 5 minutes.',
+      'Fold in paneer cubes and cream; warm through and serve.'
+    ]
+  },
+  {
+    id:'aloo-gobi', name:'Aloo Gobi', emoji:'🥔', cuisine:'Indian',
+    time:35, difficulty:'Easy', servings:4,
+    diets:['vegetarian','vegan','gluten-free','dairy-free'], allergens:[],
+    flavor:{spicy:2,sweet:1,savory:3,sour:1,fresh:3},
+    nutrition:{cal:260,protein:7,carbs:34,fat:11},
+    ingredients:[['potato','2'],['cauliflower','1 head'],['onion','1'],['tomato','2'],['ginger','1 tbsp'],['cumin seeds','1 tsp'],['turmeric','1/2 tsp'],['ground coriander','1 tsp'],['green chili','1'],['vegetable oil','3 tbsp']],
+    steps:[
+      'Parboil the potato cubes 5 minutes; drain.',
+      'Sauté cumin seeds in oil, then add onion, ginger and chili.',
+      'Add cauliflower, potato, turmeric and tomatoes; cover and cook 15 minutes.',
+      'Uncover, raise the heat to crisp, and finish with coriander and lemon.'
+    ]
+  },
+  {
+    id:'beef-tacos', name:'Weeknight Beef Tacos', emoji:'🌮', cuisine:'Mexican',
+    time:30, difficulty:'Easy', servings:4,
+    diets:['high-protein','gluten-free'], allergens:['dairy'],
+    flavor:{spicy:2,sweet:1,savory:4,sour:2,fresh:4},
+    nutrition:{cal:520,protein:32,carbs:34,fat:28},
+    ingredients:[['ground beef','1 lb'],['onion','1'],['garlic','2 cloves'],['ground cumin','1 tsp'],['chili powder','2 tsp'],['corn tortillas','8'],['lime','2'],['cilantro','1/2 cup'],['cotija cheese','1/2 cup'],['salsa','1/2 cup']],
+    steps:[
+      'Brown the beef in a hot skillet, breaking it up, for 6 minutes.',
+      'Add onion, garlic, cumin and chili powder; cook 5 minutes.',
+      'Warm the tortillas in a dry pan.',
+      'Fill with beef, cheese, cilantro and a squeeze of lime; serve with salsa.'
+    ]
+  },
+  {
+    id:'black-bean-tacos', name:'Black Bean & Sweet Potato Tacos', emoji:'🍠', cuisine:'Mexican',
+    time:30, difficulty:'Easy', servings:4,
+    diets:['vegetarian','vegan','gluten-free','dairy-free'], allergens:[],
+    flavor:{spicy:2,sweet:2,savory:3,sour:3,fresh:4},
+    nutrition:{cal:340,protein:12,carbs:52,fat:9},
+    ingredients:[['sweet potato','1 large'],['black beans','1 can'],['corn tortillas','8'],['red onion','1/2'],['lime','2'],['chipotle in adobo','1 tsp'],['ground cumin','1 tsp'],['avocado','1'],['cilantro','1/2 cup']],
+    steps:[
+      'Heat the oven to 425F. Toss sweet potato cubes with oil, cumin and salt; roast 20 minutes.',
+      'Warm the black beans with chipotle and a splash of water; mash lightly.',
+      'Char the tortillas directly over a flame or in a dry pan.',
+      'Fill with beans, sweet potato, avocado, red onion and lime.'
+    ]
+  },
+  {
+    id:'chicken-enchiladas', name:'Salsa Verde Enchiladas', emoji:'🫔', cuisine:'Mexican',
+    time:50, difficulty:'Medium', servings:4,
+    diets:['high-protein','gluten-free'], allergens:['dairy'],
+    flavor:{spicy:2,sweet:2,savory:4,sour:3,fresh:3},
+    nutrition:{cal:560,protein:38,carbs:42,fat:26},
+    ingredients:[['chicken breast','1 lb'],['corn tortillas','8'],['tomatillo salsa','2 cups'],['monterey jack','8 oz'],['sour cream','1/2 cup'],['onion','1'],['cilantro','1/2 cup'],['ground cumin','1 tsp']],
+    steps:[
+      'Poach the chicken in salted water 15 minutes; shred.',
+      'Blend the salsa with cilantro and cumin; spread a little in a baking dish.',
+      'Fill the tortillas with chicken and cheese, roll, and arrange seam-side down.',
+      'Top with salsa and cheese; bake at 400F for 20 minutes. Finish with sour cream.'
+    ]
+  },
+  {
+    id:'fish-tacos', name:'Crispy Fish Tacos', emoji:'🐟', cuisine:'Mexican',
+    time:30, difficulty:'Easy', servings:4,
+    diets:['high-protein','gluten-free'], allergens:['fish','dairy'],
+    flavor:{spicy:1,sweet:1,savory:4,sour:3,fresh:4},
+    nutrition:{cal:410,protein:28,carbs:36,fat:18},
+    ingredients:[['white fish','1.25 lb'],['corn tortillas','8'],['cabbage','2 cups'],['lime','2'],['greek yogurt','1/2 cup'],['ground cumin','1 tsp'],['paprika','1 tsp'],['jalapeno','1'],['cilantro','1/2 cup']],
+    steps:[
+      'Season the fish with cumin, paprika and salt.',
+      'Sear 3-4 minutes per side, then flake.',
+      'Toss the shredded cabbage with lime juice and a pinch of salt.',
+      'Warm the tortillas and fill with fish, slaw, yogurt and jalapeno.'
+    ]
+  },
+  {
+    id:'tortilla-soup', name:'Chicken Tortilla Soup', emoji:'🍲', cuisine:'Mexican',
+    time:40, difficulty:'Easy', servings:6,
+    diets:['high-protein','gluten-free'], allergens:['dairy'],
+    flavor:{spicy:2,sweet:1,savory:4,sour:3,fresh:4},
+    nutrition:{cal:300,protein:24,carbs:26,fat:10},
+    ingredients:[['chicken breast','1 lb'],['onion','1'],['garlic','2 cloves'],['fire-roasted tomatoes','14 oz'],['black beans','1 can'],['corn','1 cup'],['chicken stock','6 cups'],['ground cumin','1 tsp'],['lime','2'],['avocado','1'],['tortilla chips','2 cups'],['sour cream','1/2 cup']],
+    steps:[
+      'Sauté onion and garlic; add cumin and tomatoes.',
+      'Add stock, chicken, beans and corn; simmer 20 minutes.',
+      'Shred the chicken and return it to the pot; season with lime.',
+      'Serve topped with avocado, cilantro, tortilla chips and sour cream.'
+    ]
+  },
+  {
+    id:'miso-ramen', name:'Miso Mushroom Ramen', emoji:'🍜', cuisine:'Japanese',
+    time:45, difficulty:'Medium', servings:4,
+    diets:['vegetarian'], allergens:['gluten','soy','eggs'],
+    flavor:{spicy:1,sweet:1,savory:5,sour:1,fresh:3},
+    nutrition:{cal:480,protein:22,carbs:58,fat:18},
+    ingredients:[['ramen noodles','4 portions'],['white miso','3 tbsp'],['vegetable stock','6 cups'],['soy sauce','2 tbsp'],['ginger','1 tbsp'],['garlic','2 cloves'],['mushrooms','8 oz'],['corn','1 cup'],['eggs','4'],['scallions','4'],['sesame oil','1 tsp'],['nori','4 sheets']],
+    steps:[
+      'Soft-boil the eggs for 7 minutes; cool in ice water and peel.',
+      'Sauté mushrooms, ginger and garlic; add stock and simmer 10 minutes.',
+      'Whisk miso and soy sauce with a ladle of hot broth, then stir back in.',
+      'Cook the noodles separately; divide into bowls with broth, corn, egg, scallions and nori.'
+    ]
+  },
+  {
+    id:'salmon-teriyaki', name:'Salmon Teriyaki Bowl', emoji:'🍣', cuisine:'Japanese',
+    time:30, difficulty:'Easy', servings:4,
+    diets:['high-protein','dairy-free'], allergens:['fish','soy','gluten','sesame'],
+    flavor:{spicy:0,sweet:3,savory:4,sour:1,fresh:2},
+    nutrition:{cal:540,protein:36,carbs:48,fat:20},
+    ingredients:[['salmon fillets','4'],['soy sauce','1/4 cup'],['mirin','2 tbsp'],['honey','1 tbsp'],['ginger','1 tbsp'],['garlic','2 cloves'],['rice','2 cups'],['broccoli','2 cups'],['sesame seeds','1 tbsp'],['scallions','3']],
+    steps:[
+      'Whisk soy sauce, mirin, honey, ginger and garlic.',
+      'Sear the salmon skin-side down 4 minutes; flip and cook 2 minutes.',
+      'Add the sauce and simmer until glossy, spooning it over the fish.',
+      'Serve over rice with steamed broccoli, sesame and scallions.'
+    ]
+  },
+  {
+    id:'sushi-bowl', name:'Veggie Sushi Bowl', emoji:'🥑', cuisine:'Japanese',
+    time:25, difficulty:'Easy', servings:2,
+    diets:['vegetarian','vegan','dairy-free'], allergens:['soy','sesame'],
+    flavor:{spicy:0,sweet:2,savory:3,sour:3,fresh:4},
+    nutrition:{cal:460,protein:14,carbs:70,fat:12},
+    ingredients:[['sushi rice','1 cup'],['rice vinegar','2 tbsp'],['sugar','1 tsp'],['cucumber','1'],['avocado','1'],['carrot','1'],['edamame','1 cup'],['nori','2 sheets'],['soy sauce','2 tbsp'],['sesame seeds','1 tsp']],
+    steps:[
+      'Cook the rice, then fold in rice vinegar and sugar; cool slightly.',
+      'Slice the cucumber, avocado and carrot.',
+      'Arrange the rice in bowls with the vegetables, edamame and torn nori.',
+      'Drizzle with soy sauce and scatter with sesame seeds.'
+    ]
+  },
+  {
+    id:'pad-thai', name:'Shrimp Pad Thai', emoji:'🍤', cuisine:'Thai',
+    time:35, difficulty:'Medium', servings:4,
+    diets:['high-protein'], allergens:['nuts','eggs','fish','shellfish','soy'],
+    flavor:{spicy:1,sweet:4,savory:4,sour:4,fresh:3},
+    nutrition:{cal:580,protein:24,carbs:68,fat:22},
+    ingredients:[['rice noodles','8 oz'],['shrimp','12 oz'],['eggs','2'],['firm tofu','7 oz'],['tamarind paste','2 tbsp'],['fish sauce','3 tbsp'],['sugar','2 tbsp'],['garlic','3 cloves'],['shallot','1'],['bean sprouts','2 cups'],['peanuts','1/3 cup'],['lime','2']],
+    steps:[
+      'Soak the rice noodles in warm water 15 minutes; drain.',
+      'Stir-fry shrimp and tofu in hot oil; push to one side.',
+      'Add egg, noodles, tamarind, fish sauce and sugar; toss 2 minutes.',
+      'Fold in sprouts, peanuts, lime and scallions.'
+    ]
+  },
+  {
+    id:'green-curry', name:'Thai Green Curry', emoji:'🍛', cuisine:'Thai',
+    time:40, difficulty:'Easy', servings:4,
+    diets:['gluten-free','dairy-free'], allergens:['fish','shellfish'],
+    flavor:{spicy:4,sweet:2,savory:4,sour:1,fresh:3},
+    nutrition:{cal:470,protein:22,carbs:24,fat:32},
+    ingredients:[['green curry paste','3 tbsp'],['coconut milk','2 cans'],['chicken thighs','1 lb'],['eggplant','1'],['bamboo shoots','1 cup'],['fish sauce','2 tbsp'],['sugar','1 tsp'],['thai basil','1 cup'],['lime','1'],['rice','2 cups']],
+    steps:[
+      'Fry the curry paste in a little coconut cream 2 minutes until fragrant.',
+      'Add the chicken and cook until opaque.',
+      'Pour in the remaining coconut milk, eggplant and bamboo; simmer 12 minutes.',
+      'Season with fish sauce, sugar and lime; finish with basil. Serve with rice.'
+    ]
+  },
+  {
+    id:'thai-basil-chicken', name:'Thai Basil Chicken', emoji:'🌶️', cuisine:'Thai',
+    time:25, difficulty:'Easy', servings:3,
+    diets:['high-protein','dairy-free'], allergens:['soy','fish'],
+    flavor:{spicy:5,sweet:1,savory:4,sour:1,fresh:3},
+    nutrition:{cal:430,protein:34,carbs:18,fat:24},
+    ingredients:[['ground chicken','1 lb'],['garlic','4 cloves'],['thai chilies','3'],['soy sauce','2 tbsp'],['oyster sauce','1 tbsp'],['fish sauce','1 tbsp'],['sugar','1 tsp'],['thai basil','1 cup'],['vegetable oil','2 tbsp'],['rice','2 cups']],
+    steps:[
+      'Pound or chop the chilies and garlic.',
+      'Heat oil until shimmering; stir-fry the chilies and garlic 30 seconds.',
+      'Add the chicken and cook through, breaking it up.',
+      'Add the sauces and sugar; toss 1 minute. Fold in basil and serve over rice.'
+    ]
+  },
+  {
+    id:'beef-broccoli', name:'Beef & Broccoli', emoji:'🥦', cuisine:'Chinese',
+    time:30, difficulty:'Easy', servings:4,
+    diets:['high-protein','dairy-free'], allergens:['soy','gluten'],
+    flavor:{spicy:1,sweet:2,savory:4,sour:1,fresh:2},
+    nutrition:{cal:480,protein:34,carbs:36,fat:22},
+    ingredients:[['flank steak','1 lb'],['broccoli','1 head'],['soy sauce','3 tbsp'],['oyster sauce','1 tbsp'],['cornstarch','1 tbsp'],['garlic','3 cloves'],['ginger','1 tbsp'],['sesame oil','1 tsp'],['rice','2 cups']],
+    steps:[
+      'Slice the steak thinly against the grain; toss with cornstarch and 1 tbsp soy sauce.',
+      'Blanch the broccoli 2 minutes; drain.',
+      'Sear the beef in a very hot pan 1 minute; add garlic and ginger.',
+      'Add broccoli, remaining soy and oyster sauce; toss 1 minute.'
+    ]
+  },
+  {
+    id:'kung-pao', name:'Kung Pao Chicken', emoji:'🥜', cuisine:'Chinese',
+    time:30, difficulty:'Medium', servings:4,
+    diets:['high-protein'], allergens:['nuts','soy','gluten'],
+    flavor:{spicy:4,sweet:2,savory:4,sour:2,fresh:3},
+    nutrition:{cal:520,protein:32,carbs:38,fat:26},
+    ingredients:[['chicken breast','1.25 lb'],['peanuts','1/2 cup'],['dried red chilies','8'],['sichuan peppercorns','1 tsp'],['soy sauce','3 tbsp'],['rice vinegar','1 tbsp'],['sugar','1 tbsp'],['cornstarch','1 tbsp'],['garlic','3 cloves'],['ginger','1 tbsp'],['scallions','4']],
+    steps:[
+      'Cube the chicken and toss with cornstarch and 1 tbsp soy sauce.',
+      'Toast the peanuts and chilies in oil; set aside.',
+      'Stir-fry the chicken until golden; add garlic, ginger and scallions.',
+      'Add vinegar, sugar, soy and a splash of water; toss with peanuts and chilies.'
+    ]
+  },
+  {
+    id:'mapo-tofu', name:'Mapo Tofu', emoji:'🥘', cuisine:'Chinese',
+    time:30, difficulty:'Medium', servings:4,
+    diets:['high-protein'], allergens:['soy','gluten'],
+    flavor:{spicy:4,sweet:1,savory:5,sour:1,fresh:3},
+    nutrition:{cal:420,protein:28,carbs:22,fat:26},
+    ingredients:[['soft tofu','16 oz'],['ground pork','8 oz'],['doubanjiang','2 tbsp'],['sichuan peppercorns','1 tsp'],['garlic','3 cloves'],['ginger','1 tbsp'],['soy sauce','1 tbsp'],['cornstarch','1 tbsp'],['scallions','3'],['rice','2 cups']],
+    steps:[
+      'Brown the pork in a hot pan; add doubanjiang, garlic and ginger.',
+      'Add stock and gently slide in the tofu cubes; simmer 5 minutes.',
+      'Thicken with a cornstarch slurry.',
+      'Finish with ground Sichuan pepper and scallions. Serve over rice.'
+    ]
+  },
+  {
+    id:'bibimbap', name:'Bibimbap', emoji:'🍚', cuisine:'Korean',
+    time:45, difficulty:'Medium', servings:4,
+    diets:['high-protein'], allergens:['eggs','soy','sesame','gluten'],
+    flavor:{spicy:3,sweet:2,savory:4,sour:2,fresh:3},
+    nutrition:{cal:560,protein:30,carbs:62,fat:20},
+    ingredients:[['rice','2 cups'],['beef','10 oz'],['spinach','8 oz'],['carrot','2'],['bean sprouts','2 cups'],['mushrooms','8 oz'],['eggs','4'],['gochujang','3 tbsp'],['soy sauce','2 tbsp'],['sesame oil','2 tbsp'],['sesame seeds','1 tbsp']],
+    steps:[
+      'Cook the rice. Marinate the beef in soy, sesame oil and garlic for 10 minutes.',
+      'Blanch the spinach and bean sprouts separately; season with sesame.',
+      'Sauté the carrot and mushrooms; sear the beef.',
+      'Arrange over rice with a fried egg and gochujang; mix at the table.'
+    ]
+  },
+  {
+    id:'kimchi-fried-rice', name:'Kimchi Fried Rice', emoji:'🍳', cuisine:'Korean',
+    time:20, difficulty:'Easy', servings:2,
+    diets:['dairy-free'], allergens:['eggs','soy','sesame','fish','gluten'],
+    flavor:{spicy:3,sweet:1,savory:4,sour:1,fresh:3},
+    nutrition:{cal:480,protein:14,carbs:62,fat:18},
+    ingredients:[['cooked rice','3 cups'],['kimchi','1 cup'],['eggs','2'],['gochujang','1 tbsp'],['soy sauce','1 tbsp'],['sesame oil','2 tsp'],['scallions','3'],['vegetable oil','1 tbsp']],
+    steps:[
+      'Heat the oil and fry chopped kimchi 3 minutes.',
+      'Add the rice and gochujang; press and toss until crispy in spots.',
+      'Push the rice aside and scramble the eggs in the pan.',
+      'Drizzle with sesame oil, top with scallions and sesame seeds.'
+    ]
+  },
+  {
+    id:'ratatouille', name:'Provencal Ratatouille', emoji:'🍆', cuisine:'French',
+    time:50, difficulty:'Easy', servings:6,
+    diets:['vegetarian','vegan','gluten-free','dairy-free','low-carb'], allergens:[],
+    flavor:{spicy:0,sweet:2,savory:4,sour:1,fresh:5},
+    nutrition:{cal:210,protein:5,carbs:24,fat:11},
+    ingredients:[['eggplant','1'],['zucchini','2'],['bell peppers','2'],['onion','1'],['garlic','4 cloves'],['tomatoes','4'],['tomato paste','2 tbsp'],['fresh thyme','1 tsp'],['olive oil','4 tbsp'],['fresh basil','1/2 cup']],
+    steps:[
+      'Salt the eggplant cubes 10 minutes; pat dry.',
+      'Sauté the eggplant, zucchini and peppers separately until golden; set aside.',
+      'Cook the onion, garlic and tomatoes into a thick sauce, 15 minutes.',
+      'Fold the vegetables back in with thyme; simmer 10 minutes. Finish with basil.'
+    ]
+  },
+  {
+    id:'french-onion-soup', name:'French Onion Soup', emoji:'🧅', cuisine:'French',
+    time:60, difficulty:'Medium', servings:4,
+    diets:['vegetarian'], allergens:['gluten','dairy'],
+    flavor:{spicy:0,sweet:1,savory:5,sour:1,fresh:2},
+    nutrition:{cal:380,protein:14,carbs:38,fat:20},
+    ingredients:[['onions','4 large'],['butter','4 tbsp'],['flour','2 tbsp'],['vegetable stock','6 cups'],['baguette','4 slices'],['gruyere','6 oz'],['fresh thyme','1 tsp'],['bay leaf','1']],
+    steps:[
+      'Melt the butter in a heavy pot; cook the onions low and slow for 35 minutes until deep amber.',
+      'Stir in the flour and cook 1 minute; add stock, thyme and bay.',
+      'Simmer 15 minutes; season.',
+      'Ladle into bowls, top with baguette and gruyere, and broil until bubbling.'
+    ]
+  },
+  {
+    id:'cheeseburger', name:'Classic Cheeseburger', emoji:'🍔', cuisine:'American',
+    time:30, difficulty:'Easy', servings:4,
+    diets:['high-protein'], allergens:['gluten','dairy','eggs'],
+    flavor:{spicy:0,sweet:2,savory:5,sour:1,fresh:2},
+    nutrition:{cal:650,protein:36,carbs:40,fat:38},
+    ingredients:[['ground beef','1.5 lb'],['burger buns','4'],['cheddar','4 slices'],['lettuce','4 leaves'],['tomato','1'],['red onion','1/2'],['pickles','8'],['mayonnaise','1/4 cup'],['ketchup','2 tbsp']],
+    steps:[
+      'Shape the beef into four patties; season both sides.',
+      'Sear 3 minutes per side, adding cheese in the last minute.',
+      'Toast the buns in the pan.',
+      'Build with mayo, lettuce, tomato, onion, pickles and ketchup.'
+    ]
+  },
+  {
+    id:'mac-and-cheese', name:'Baked Mac & Cheese', emoji:'🧀', cuisine:'American',
+    time:35, difficulty:'Easy', servings:4,
+    diets:['vegetarian'], allergens:['gluten','dairy'],
+    flavor:{spicy:0,sweet:2,savory:4,sour:1,fresh:2},
+    nutrition:{cal:560,protein:20,carbs:58,fat:28},
+    ingredients:[['macaroni','12 oz'],['butter','3 tbsp'],['flour','3 tbsp'],['milk','3 cups'],['cheddar','2 cups'],['dijon mustard','1 tsp'],['breadcrumbs','1/2 cup'],['nutmeg','1 pinch']],
+    steps:[
+      'Boil the macaroni 2 minutes shy of al dente.',
+      'Make a roux with butter and flour; whisk in the milk and simmer until thick.',
+      'Off the heat, stir in cheddar, mustard and a pinch of nutmeg.',
+      'Fold in the pasta, top with breadcrumbs, and bake at 400F for 15 minutes.'
+    ]
+  },
+  {
+    id:'cobb-salad', name:'Cobb Salad', emoji:'🥓', cuisine:'American',
+    time:25, difficulty:'Easy', servings:4,
+    diets:['high-protein','gluten-free','low-carb'], allergens:['eggs','dairy'],
+    flavor:{spicy:0,sweet:1,savory:4,sour:2,fresh:4},
+    nutrition:{cal:420,protein:32,carbs:12,fat:28},
+    ingredients:[['romaine','2 heads'],['chicken breast','2'],['bacon','6 slices'],['eggs','4'],['avocado','1'],['blue cheese','1/2 cup'],['cherry tomatoes','1 cup'],['red wine vinegar','2 tbsp'],['olive oil','4 tbsp'],['dijon mustard','1 tsp']],
+    steps:[
+      'Cook the bacon until crisp; drain and crumble.',
+      'Grill or pan-sear the chicken; slice.',
+      'Arrange the romaine with rows of chicken, bacon, egg, avocado, tomato and blue cheese.',
+      'Whisk vinegar, oil and dijon; drizzle over the top.'
+    ]
+  }
+];
+
+RECIPES.forEach(r => { r.source = 'local'; r.estimated = false; });
+
+/* ---------- constants + state ---------- */
+const STORAGE_KEY = 'savora.v1';
+const DIETS = ['vegetarian','vegan','gluten-free','dairy-free','high-protein','low-carb'];
+const ALLERGENS = ['gluten','dairy','eggs','nuts','shellfish','fish','soy','sesame'];
+const FLAVORS = [['spicy','Spicy'],['sweet','Sweet'],['savory','Savory'],['sour','Sour'],['fresh','Fresh']];
+const STAPLE_WORDS = new Set(['salt','pepper','oil','olive','water','black','sea','kosher']);
+
+const DEFAULT_PROFILE = {
+  cuisines: [], diets: [], allergens: [],
+  flavors: { spicy: 3, sweet: 2, savory: 4, sour: 2, fresh: 3 },
+  maxTime: 60,
+  skill: 'any'
+};
+const DEFAULT_FILTERS = { cuisine:'all', diet:'all', time:'any', difficulty:'all', sort:'match' };
+
+function defaultState() {
+  return {
+    profile: JSON.parse(JSON.stringify(DEFAULT_PROFILE)),
+    ratings: {}, favorites: {}, pantry: [], shopping: [],
+    onlyCanMake: false, live: false, view: 'explore',
+    query: '', filters: { ...DEFAULT_FILTERS }
+  };
+}
+
+let state = loadState();
+let liveRecipes = [];
+let liveBusy = false;
+let liveToken = 0;
+let searchTimer = null;
+let saveTimer = null;
+let pantryCache = null;
+let cuisineKey = '';
+
+/* ---------- utilities ---------- */
+function esc(v = '') {
+  return String(v).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function getWeekKey(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
+  return t.getUTCFullYear() + '-W' + String(week).padStart(2, '0');
+}
+function weekLabel() {
+  const x = new Date();
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return 'Week of ' + x.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/* ---------- persistence ---------- */
+function loadState() {
+  const base = defaultState();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const s = JSON.parse(raw);
+    return {
+      ...base, ...s,
+      profile: {
+        ...base.profile, ...(s.profile || {}),
+        flavors: { ...base.profile.flavors, ...((s.profile && s.profile.flavors) || {}) }
+      },
+      filters: { ...base.filters, ...(s.filters || {}) },
+      ratings: s.ratings || {},
+      favorites: s.favorites || {},
+      pantry: Array.isArray(s.pantry) ? s.pantry : [],
+      shopping: Array.isArray(s.shopping)
+        ? s.shopping.filter(i => i && typeof i.name === 'string').map(i => ({
+            key: i.key || String(i.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+            name: i.name, qty: typeof i.qty === 'string' ? i.qty : '',
+            from: Array.isArray(i.from) ? i.from : [], done: !!i.done
+          }))
+        : [],
+      onlyCanMake: !!s.onlyCanMake,
+      live: !!s.live,
+      view: ['explore', 'foryou', 'pantry', 'favorites', 'shopping'].includes(s.view) ? s.view : 'explore',
+      query: typeof s.query === 'string' ? s.query : ''
+    };
+  } catch (e) { return base; }
+}
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 250);
+}
+function flushSave() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushSave();
+});
+
+/* ---------- recipe helpers ---------- */
+function activeRecipes() { return state.live ? RECIPES.concat(liveRecipes) : RECIPES.slice(); }
+function findRecipe(id) { return activeRecipes().find(r => r.id === id); }
+function ings(r) {
+  return (r.ingredients || []).map(i => Array.isArray(i)
+    ? { name: i[0], qty: i[1] || '' }
+    : { name: i.name || '', qty: i.qty || '' });
+}
+function allCuisines() {
+  return [...new Set(activeRecipes().map(r => r.cuisine))].sort((a, b) => a.localeCompare(b));
+}
+function hueFor(s) { return hashStr(s || 'x') % 360; }
+
+/* ---------- pantry ---------- */
+const STOP_WORDS = new Set(('fresh dried ground chopped minced sliced diced large small medium whole ' +
+  'can cans cup cups tbsp tsp oz lb lbs clove cloves of and the to taste optional plus more for ' +
+  'serving servings inch into about thinly finely ripe extra virgin boneless skinless cooked plain ' +
+  'greek white red black green yellow light dark unsalted salted').split(' '));
+
+function stem(w) {
+  if (w.endsWith('ies') && w.length > 4) return w.slice(0, -3) + 'y';
+  if (w.endsWith('oes')) return w.slice(0, -2);
+  if (w.endsWith('s') && !w.endsWith('ss') && w.length > 3) return w.slice(0, -1);
+  return w;
+}
+function normWords(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)
+    .filter(w => w.length > 2 && !STOP_WORDS.has(w)).map(stem);
+}
+function invalidatePantry() { pantryCache = null; }
+function getPantrySet() {
+  if (pantryCache) return pantryCache;
+  const set = new Set();
+  for (const item of state.pantry) for (const w of normWords(item)) set.add(w);
+  pantryCache = set;
+  return set;
+}
+function pantryMatch(r) {
+  const have = getPantrySet();
+  const list = ings(r);
+  const total = list.length;
+  if (!total) return { matched: 0, total: 0, ratio: 0, missing: [] };
+  let matched = 0;
+  const missing = [];
+  for (const ing of list) {
+    const words = normWords(ing.name);
+    const staple = words.length > 0 && words.every(w => STAPLE_WORDS.has(w));
+    if (staple) { matched++; continue; }
+    if (words.some(w => have.has(w))) { matched++; continue; }
+    missing.push(ing.name);
+  }
+  return { matched, total, ratio: matched / total, missing };
+}
+
+/* ---------- taste model ---------- */
+function affinityMap() {
+  const m = {};
+  const add = (k, w) => { m[k] = clamp((m[k] || 0) + w, -6, 6); };
+  for (const [id, val] of Object.entries(state.ratings)) {
+    const r = findRecipe(id);
+    if (!r) continue;
+    const w = Number(val) - 3;
+    if (!w) continue;
+    add('cuisine:' + r.cuisine, w);
+    (r.diets || []).forEach(d => add('diet:' + d, w));
+  }
+  state.profile.cuisines.forEach(c => add('cuisine:' + c, 2.5));
+  return m;
+}
+
+function scoreRecipe(r, aff) {
+  const p = state.profile;
+  let s = 50;
+
+  s += (aff['cuisine:' + r.cuisine] || 0) * 3;
+  const dietAff = (r.diets || []).map(d => aff['diet:' + d] || 0);
+  if (dietAff.length) s += (dietAff.reduce((a, b) => a + b, 0) / dietAff.length) * 3;
+
+  let fl = 0;
+  for (const [k] of FLAVORS) fl += (p.flavors[k] - 3) * ((r.flavor && r.flavor[k] || 0) - 2);
+  s += clamp(fl * 1.5, -12, 12);
+
+  if (r.time <= p.maxTime) s += 8;
+  else s -= Math.min(22, (r.time - p.maxTime) * 0.7);
+
+  if (p.skill === 'beginner') s -= r.difficulty === 'Hard' ? 10 : r.difficulty === 'Medium' ? 3 : 0;
+  if (p.skill === 'confident') s += r.difficulty === 'Hard' ? 5 : r.difficulty === 'Medium' ? 2 : 0;
+
+  if (state.pantry.length) {
+    const pm = pantryMatch(r);
+    s += pm.ratio * 15;
+    if (pm.ratio === 1) s += 5;
+  }
+  if (state.favorites[r.id]) s += 8;
+  if (state.ratings[r.id]) s += (state.ratings[r.id] - 3) * 7;
+
+  return Math.round(clamp(s, 5, 99));
+}
+
+function passesProfile(r) {
+  const p = state.profile;
+  if (p.diets.some(d => !(r.diets || []).includes(d))) return false;
+  if (p.allergens.some(a => (r.allergens || []).includes(a))) return false;
+  return true;
+}
+function matchesQuery(r, q) {
+  const hay = [r.name, r.cuisine, r.difficulty, ...(r.diets || []), ...ings(r).map(i => i.name)]
+    .join(' ').toLowerCase();
+  return q.split(/\s+/).every(w => hay.includes(w));
+}
+function applyFilters(list) {
+  const q = state.query.trim().toLowerCase();
+  const f = state.filters;
+  return list.filter(r => {
+    if (!passesProfile(r)) return false;
+    if (q && !matchesQuery(r, q)) return false;
+    if (f.cuisine !== 'all' && r.cuisine !== f.cuisine) return false;
+    if (f.diet !== 'all' && !(r.diets || []).includes(f.diet)) return false;
+    if (f.time !== 'any' && r.time > Number(f.time)) return false;
+    if (f.difficulty !== 'all' && r.difficulty !== f.difficulty) return false;
+    if (state.view === 'pantry' && state.onlyCanMake && state.pantry.length && pantryMatch(r).ratio < 1) return false;
+    return true;
+  });
+}
+function sortScored(list, mode, aff) {
+  const rows = list.map(r => ({ r, s: scoreRecipe(r, aff) }));
+  if (mode === 'time') rows.sort((a, b) => a.r.time - b.r.time || b.s - a.s);
+  else if (mode === 'rating') rows.sort((a, b) => (state.ratings[b.r.id] || 0) - (state.ratings[a.r.id] || 0) || b.s - a.s);
+  else if (mode === 'az') rows.sort((a, b) => a.r.name.localeCompare(b.r.name));
+  else rows.sort((a, b) => b.s - a.s);
+  return rows;
+}
+/* ---------- render helpers ---------- */
+function starsHTML(id) {
+  const val = state.ratings[id] || 0;
+  let out = '';
+  for (let i = 1; i <= 5; i++) {
+    out += `<button type="button" class="star ${i <= val ? 'on' : ''}" data-action="rate" data-id="${esc(id)}" data-value="${i}" aria-label="Rate ${i} star${i > 1 ? 's' : ''}" aria-pressed="${i <= val}">★</button>`;
+  }
+  return out;
+}
+
+function cardHTML(r, opts = {}) {
+  const fav = !!state.favorites[r.id];
+  const hue = hueFor(r.cuisine);
+  const pm = pantryMatch(r);
+  const ready = state.pantry.length > 0 && pm.ratio === 1;
+  const badges = [];
+  if (r.source === 'TheMealDB') badges.push('<span class="badge live">Live</span>');
+  if (ready) badges.push('<span class="badge ready">Ready to cook</span>');
+  if (opts.rank) badges.push(`<span class="badge pick">Pick ${opts.rank}</span>`);
+
+  const dietChips = (r.diets || []).slice(0, 3)
+    .map(d => `<span class="chip diet">${esc(d.replace(/-/g, ' '))}</span>`).join('');
+  const media = r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+
+  let pantryNote = '';
+  if (opts.showPantry && state.pantry.length) {
+    pantryNote = pm.ratio === 1
+      ? '<p class="pantry-note"><strong>You have everything</strong> for this one.</p>'
+      : `<p class="pantry-note">Missing: ${esc(pm.missing.slice(0, 4).join(', '))}${pm.missing.length > 4 ? '…' : ''}</p>`;
+  }
+  const score = opts.showScore ? `<span class="match">${opts.score}% match</span>` : '';
+
+  return `<article class="card" tabindex="0" role="button" aria-label="View ${esc(r.name)}" data-action="open" data-id="${esc(r.id)}">
+    <div class="card-media" style="--hue:${hue}">
+      ${media}
+      <span class="emoji" aria-hidden="true">${esc(r.emoji || '🍽️')}</span>
+      <div class="badge-row">${badges.join('')}</div>
+      <button type="button" class="heart ${fav ? 'on' : ''}" data-action="fav" data-id="${esc(r.id)}" data-heart="${esc(r.id)}" aria-label="${fav ? 'Remove from' : 'Add to'} favorites" aria-pressed="${fav}">${fav ? '♥' : '♡'}</button>
+    </div>
+    <div class="card-body">
+      <div class="card-topline">
+        <span class="eyebrow">${esc(r.cuisine)} · ${r.time} min · ${esc(r.difficulty)}</span>
+        ${score}
+      </div>
+      <h3>${esc(r.name)}</h3>
+      <div class="chips">${dietChips}</div>
+      ${pantryNote}
+      <div class="card-foot">
+        <span class="kcal">${r.nutrition && r.nutrition.cal ? r.nutrition.cal + ' kcal' : '—'}</span>
+        <span class="stars" data-stars="${esc(r.id)}" role="group" aria-label="Your rating">${starsHTML(r.id)}</span>
+      </div>
+    </div>
+  </article>`;
+}
+
+function emptyHTML(icon, title, text) {
+  return `<div class="empty"><span class="big">${icon}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`;
+}
+
+function hasProfile() {
+  const p = state.profile;
+  return !!(p.cuisines.length || p.diets.length || p.allergens.length ||
+    p.maxTime !== DEFAULT_PROFILE.maxTime || p.skill !== 'any' ||
+    JSON.stringify(p.flavors) !== JSON.stringify(DEFAULT_PROFILE.flavors));
+}
+function profileSummary() {
+  const p = state.profile, bits = [];
+  if (p.cuisines.length) bits.push(p.cuisines.slice(0, 3).join(', '));
+  if (p.diets.length) bits.push(p.diets.join(' + '));
+  if (p.allergens.length) bits.push('no ' + p.allergens.join(', '));
+  bits.push('under ' + p.maxTime + ' min');
+  return bits.join(' · ');
+}
+
+function weeklyPicks(aff) {
+  const pool = RECIPES.filter(r => passesProfile(r) && state.ratings[r.id] !== 1);
+  const scored = pool.map(r => ({ r, s: scoreRecipe(r, aff) }))
+    .sort((a, b) => b.s - a.s).slice(0, 20);
+  const rand = mulberry32(hashStr(getWeekKey()));
+  const used = new Set();
+  const picks = [];
+  while (picks.length < Math.min(3, scored.length)) {
+    const weights = scored.map(x => used.has(x.r.id) ? 0 : Math.pow(Math.max(1, x.s), 2.2));
+    const total = weights.reduce((a, b) => a + b, 0);
+    if (total <= 0) break;
+    let t = rand() * total, idx = weights.length - 1;
+    for (let i = 0; i < weights.length; i++) { t -= weights[i]; if (t <= 0) { idx = i; break; } }
+    if (used.has(scored[idx].r.id)) {
+      idx = scored.findIndex(x => !used.has(x.r.id));
+      if (idx < 0) break;
+    }
+    used.add(scored[idx].r.id);
+    picks.push(scored[idx]);
+  }
+  return picks;
+}
+
+/* ---------- views ---------- */
+function renderExplore() {
+  const aff = affinityMap();
+  const list = sortScored(applyFilters(activeRecipes()), state.filters.sort, aff);
+  $('#explore-grid').innerHTML = list.length
+    ? list.map(x => cardHTML(x.r, { score: x.s, showScore: state.filters.sort === 'match' })).join('')
+    : emptyHTML('🍽️', 'No recipes match', 'Try clearing a filter or loosening your taste profile.');
+
+  let status = `<span>${list.length} recipe${list.length === 1 ? '' : 's'}</span>`;
+  if (state.live) {
+    status += liveBusy
+      ? ' <span class="live-pill"><span class="spin"></span> Loading live</span>'
+      : ` <span class="live-pill"><span class="pulse"></span> Live on · ${liveRecipes.length} imported</span>`;
+  }
+  if (state.pantry.length) status += ` <span>· ${state.pantry.length} pantry items</span>`;
+  $('#explore-status').innerHTML = status;
+}
+
+function renderForYou() {
+  const aff = affinityMap();
+  $('#weekly-title').textContent = 'Your weekly picks · ' + weekLabel();
+  const picks = weeklyPicks(aff);
+  $('#weekly-grid').innerHTML = picks.length
+    ? picks.map((x, i) => cardHTML(x.r, { score: x.s, showScore: true, rank: i + 1 })).join('')
+    : emptyHTML('🌙', 'No picks this week', 'Your filters are too tight for weekly picks. Try widening them.');
+
+  const top = sortScored(applyFilters(activeRecipes()), 'match', aff)
+    .filter(x => !picks.some(p => p.r.id === x.r.id)).slice(0, 9);
+  $('#foryou-grid').innerHTML = top.length
+    ? top.map(x => cardHTML(x.r, { score: x.s, showScore: true })).join('')
+    : emptyHTML('🌱', 'Nothing to add yet', 'Clear a filter to let more recipes through.');
+  $('#foryou-count').textContent = top.length + ' matches';
+  $('#foryou-summary').innerHTML = hasProfile()
+    ? `Tuned for <strong>${esc(profileSummary())}</strong>. Ratings and favorites keep sharpening it.`
+    : 'No profile yet - open the taste profile above to sharpen this feed.';
+}
+
+function renderPantryChips() {
+  $('#pantry-chips').innerHTML = state.pantry.map(p =>
+    `<span class="pantry-chip">${esc(p)}<button type="button" data-action="pantry-remove" data-value="${esc(p)}" aria-label="Remove ${esc(p)}">✕</button></span>`
+  ).join('');
+}
+
+function renderPantry() {
+  const input = $('#pantry-input');
+  if (document.activeElement !== input) input.value = state.pantry.join(', ');
+  renderPantryChips();
+  $('#only-can-make').checked = state.onlyCanMake;
+
+  const aff = affinityMap();
+  const rows = applyFilters(activeRecipes()).map(r => ({ r, s: scoreRecipe(r, aff), pm: pantryMatch(r) }));
+  rows.sort((a, b) => (b.pm.ratio - a.pm.ratio) || (b.s - a.s));
+  const ready = state.pantry.length ? rows.filter(x => x.pm.ratio === 1).length : 0;
+
+  $('#pantry-status').innerHTML = state.pantry.length
+    ? `<span>${state.pantry.length} ingredient${state.pantry.length === 1 ? '' : 's'}</span> <span>· ${ready} recipe${ready === 1 ? '' : 's'} ready to cook</span>`
+    : '<span>Add ingredients above to see what you can cook right now.</span>';
+
+  $('#pantry-grid').innerHTML = rows.length
+    ? rows.map(x => cardHTML(x.r, { score: x.s, showScore: state.pantry.length > 0, showPantry: state.pantry.length > 0 })).join('')
+    : emptyHTML('🧺', 'Nothing matches yet', 'Add a few more ingredients or uncheck the "cook now" filter.');
+}
+
+function renderFavorites() {
+  const aff = affinityMap();
+  const rows = sortScored(activeRecipes().filter(r => state.favorites[r.id] && passesProfile(r)), 'match', aff);
+  $('#favorites-grid').innerHTML = rows.length
+    ? rows.map(x => cardHTML(x.r, { score: x.s, showScore: true })).join('')
+    : emptyHTML('♡', 'No favorites yet', 'Tap the heart on any recipe to keep it here.');
+}
+
+function renderView() {
+  const v = state.view;
+  syncCuisineOptions();
+  document.querySelectorAll('[data-view-panel]').forEach(el => { el.hidden = el.dataset.viewPanel !== v; });
+  document.querySelectorAll('.tabs [data-view]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  $('#fav-count').textContent = Object.keys(state.favorites).length;
+  $('#shop-count').textContent = state.shopping.length;
+  $('#profile-dot').classList.toggle('on', hasProfile());
+  if (v === 'explore') renderExplore();
+  else if (v === 'foryou') renderForYou();
+  else if (v === 'pantry') renderPantry();
+  else if (v === 'favorites') renderFavorites();
+  else renderShopping();
+  saveState();
+}
+/* ---------- shopping list ---------- */
+function addRecipeToShopping(r) {
+  if (!r) return;
+  let added = 0;
+  for (const ing of ings(r)) {
+    const key = normWords(ing.name).join('-') || ing.name.toLowerCase();
+    const item = state.shopping.find(x => x.key === key);
+    if (!item) {
+      state.shopping.push({ key, name: ing.name, qty: ing.qty, from: [r.name], done: false });
+      added++;
+    } else {
+      if (ing.qty && !item.qty.split(' + ').includes(ing.qty)) {
+        item.qty = [item.qty, ing.qty].filter(Boolean).join(' + ');
+      }
+      if (!item.from.includes(r.name)) item.from.push(r.name);
+    }
+  }
+  saveState();
+  renderView();
+  toast(added
+    ? 'Added ' + added + ' item' + (added === 1 ? '' : 's') + ' to your list'
+    : 'Ingredients already on your list');
+}
+
+function renderShopping() {
+  const items = state.shopping;
+  const left = items.filter(i => !i.done).length;
+  $('#shop-count').textContent = items.length;
+  $('#shop-status').textContent = items.length
+    ? left + ' item' + (left === 1 ? '' : 's') + ' still to buy · ' + (items.length - left) + ' checked off'
+    : '';
+  if (!items.length) {
+    $('#shop-list').innerHTML = '<li class="shop-empty"><span class="big">🛒</span><h3>Your list is empty</h3><p>Open any recipe and choose "Add to list" to start one.</p></li>';
+    return;
+  }
+  $('#shop-list').innerHTML = items.map(i => `
+    <li class="shop-item ${i.done ? 'done' : ''}">
+      <label class="shop-check">
+        <input type="checkbox" data-shop-key="${esc(i.key)}" ${i.done ? 'checked' : ''}>
+        <span class="shop-name">${esc(i.name)}</span>
+      </label>
+      <span class="shop-qty">${esc(i.qty)}</span>
+      <span class="shop-from">${esc(i.from.join(', '))}</span>
+      <button type="button" class="shop-del" data-action="shop-remove" data-key="${esc(i.key)}" aria-label="Remove ${esc(i.name)}">✕</button>
+    </li>`).join('');
+}
+
+function shoppingText() {
+  const items = state.shopping.filter(i => !i.done);
+  if (!items.length) return '';
+  const lines = ['Shopping list - ' + new Date().toLocaleDateString(), ''];
+  for (const i of items) {
+    lines.push('- ' + (i.qty ? i.qty + ' ' : '') + i.name + (i.from.length ? '  (' + i.from.join(', ') + ')' : ''));
+  }
+  return lines.join('\n');
+}
+function shoppingCSV() {
+  const items = state.shopping.filter(i => !i.done);
+  const rows = [['Item', 'Quantity', 'Used in']];
+  for (const i of items) rows.push([i.name, i.qty, i.from.join('; ')]);
+  return rows.map(row => row.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+}
+function downloadText(text, filename, mime) {
+  const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* ---------- cook mode ---------- */
+const cookState = { id: null, step: 0, checked: new Set() };
+let cookTimerInt = null;
+let cookTimerEnd = 0;
+let cookWake = null;
+
+function findMinutes(text) {
+  const m = String(text).match(/(\d+)(?:\s*(?:-|to)\s*(\d+))?\s*(minutes?|mins?)/i);
+  if (!m) return null;
+  return clamp(Number(m[2] || m[1]), 1, 120);
+}
+function formatMMSS(ms) {
+  const s = Math.ceil(ms / 1000);
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+
+function startCooking(id) {
+  const r = findRecipe(id);
+  if (!r || !r.steps || !r.steps.length) { toast('This recipe has no steps to show'); return; }
+  const recipeDlg = $('#recipe-modal');
+  if (recipeDlg.open) recipeDlg.close();
+  cookState.id = id;
+  cookState.step = 0;
+  cookState.checked = new Set();
+  stopCookTimer();
+  renderCook();
+  const dlg = $('#cook-modal');
+  if (!dlg.open) dlg.showModal();
+  requestWakeLock();
+}
+
+function renderCook() {
+  const r = findRecipe(cookState.id);
+  if (!r) return;
+  const total = r.steps.length;
+  cookState.step = clamp(cookState.step, 0, total - 1);
+  const step = cookState.step;
+  const pct = Math.round(((step + 1) / total) * 100);
+  const have = getPantrySet();
+
+  const ingList = ings(r).map(i => {
+    const words = normWords(i.name);
+    const staple = words.length > 0 && words.every(w => STAPLE_WORDS.has(w));
+    const has = state.pantry.length > 0 && (staple || words.some(w => have.has(w)));
+    const used = cookState.checked.has(i.name);
+    return '<li class="' + (has ? 'have ' : '') + (used ? 'used' : '') + '"><label><input type="checkbox" data-cook-ing="' + esc(i.name) + '" ' + (used ? 'checked' : '') + '><span>' + esc(i.name) + '</span><em>' + esc(i.qty) + '</em></label></li>';
+  }).join('');
+
+  const minutes = findMinutes(r.steps[step]);
+  const timerHTML = minutes
+    ? '<div class="cook-timer"><button type="button" class="btn sm" data-action="cook-timer" data-seconds="' + (minutes * 60) + '">⏱ Start ' + minutes + ' min timer</button><span id="cook-timer-display" class="timer-display"></span></div>'
+    : '';
+
+  $('#cook-modal').innerHTML = `
+    <div class="cook-top">
+      <div>
+        <p class="eyebrow">Cook mode · ${esc(r.cuisine)}</p>
+        <h2 id="cook-title">${esc(r.name)}</h2>
+      </div>
+      <button type="button" class="btn ghost sm" data-action="exit-cook">Exit</button>
+    </div>
+    <div class="cook-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
+    <div class="cook-body">
+      <details class="cook-ing" open>
+        <summary>Ingredients<span>${state.pantry.length ? 'pantry checked' : ''}</span></summary>
+        <ul>${ingList}</ul>
+      </details>
+      <section class="cook-step">
+        <p class="step-count">Step ${step + 1} of ${total}</p>
+        <p class="step-text">${esc(r.steps[step])}</p>
+        ${timerHTML}
+      </section>
+    </div>
+    <div class="cook-foot">
+      <button type="button" class="btn" data-action="cook-prev" ${step === 0 ? 'disabled' : ''}>← Previous</button>
+      <span class="cook-hint">Use ← → keys</span>
+      <button type="button" class="btn primary" data-action="cook-next">${step === total - 1 ? 'Finish 🍽️' : 'Next step →'}</button>
+    </div>`;
+}
+
+function cookStep(dir) {
+  const r = findRecipe(cookState.id);
+  if (!r) return;
+  const next = cookState.step + dir;
+  if (next < 0) return;
+  if (next >= r.steps.length) { finishCooking(); return; }
+  cookState.step = next;
+  stopCookTimer();
+  renderCook();
+}
+function finishCooking() {
+  const dlg = $('#cook-modal');
+  if (dlg.open) dlg.close();
+  toast('Enjoy your meal 🍽️');
+}
+
+function toggleCookTimer(seconds) {
+  if (cookTimerInt) { stopCookTimer(); return; }
+  cookTimerEnd = Date.now() + seconds * 1000;
+  const btn = document.querySelector('[data-action="cook-timer"]');
+  if (btn) btn.textContent = '⏹ Stop timer';
+  updateCookTimer();
+  cookTimerInt = setInterval(updateCookTimer, 250);
+}
+function updateCookTimer() {
+  const left = Math.max(0, cookTimerEnd - Date.now());
+  const el = document.getElementById('cook-timer-display');
+  if (el) el.textContent = formatMMSS(left);
+  if (left <= 0) {
+    stopCookTimer(true);
+    beep();
+    setTimeout(beep, 420);
+    toast('Timer finished');
+  }
+}
+function stopCookTimer(finished) {
+  if (cookTimerInt) { clearInterval(cookTimerInt); cookTimerInt = null; }
+  cookTimerEnd = 0;
+  const btn = document.querySelector('[data-action="cook-timer"]');
+  if (btn && !finished) {
+    const sec = Number(btn.dataset.seconds || 0);
+    if (sec) btn.textContent = '⏱ Start ' + Math.round(sec / 60) + ' min timer';
+  }
+  const el = document.getElementById('cook-timer-display');
+  if (el) el.textContent = '';
+}
+function beep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.7);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.75);
+    osc.onended = () => { try { ctx.close(); } catch (e) {} };
+  } catch (e) {}
+}
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && navigator.wakeLock) {
+      cookWake = await navigator.wakeLock.request('screen');
+    }
+  } catch (e) { cookWake = null; }
+}
+function releaseWakeLock() {
+  try { if (cookWake) cookWake.release(); } catch (e) {}
+  cookWake = null;
+}
+
+/* ---------- recipe detail ---------- */
+function openRecipe(id) {
+  const r = findRecipe(id);
+  if (!r) return;
+  const dlg = $('#recipe-modal');
+  const pm = pantryMatch(r);
+  const aff = affinityMap();
+  const score = scoreRecipe(r, aff);
+  const fav = !!state.favorites[r.id];
+  const haveSet = getPantrySet();
+
+  const ingRows = ings(r).map(i => {
+    const words = normWords(i.name);
+    const staple = words.length > 0 && words.every(w => STAPLE_WORDS.has(w));
+    const have = state.pantry.length > 0 && (staple || words.some(w => haveSet.has(w)));
+    return `<li class="${have ? 'have' : ''}"><span class="dot"></span><span class="ing-name">${esc(i.name)}</span><span class="ing-qty">${esc(i.qty)}</span></li>`;
+  }).join('');
+
+  const stepsHTML = (r.steps || []).map(s => `<li>${esc(s)}</li>`).join('');
+  const media = r.image ? `<img src="${esc(r.image)}" alt="" onerror="this.remove()">` : '';
+  const n = r.nutrition;
+  const nutri = n ? `<div class="nutrition">
+      <div class="nutri-tile"><b>${n.cal}</b><span>kcal</span></div>
+      <div class="nutri-tile"><b>${n.protein}g</b><span>protein</span></div>
+      <div class="nutri-tile"><b>${n.carbs}g</b><span>carbs</span></div>
+      <div class="nutri-tile"><b>${n.fat}g</b><span>fat</span></div>
+    </div>` : '';
+
+  const dietChips = (r.diets || []).map(d => `<span class="chip diet">${esc(d.replace(/-/g, ' '))}</span>`).join('');
+  const allergenText = (r.allergens && r.allergens.length) ? `Contains: ${esc(r.allergens.join(', '))}.` : 'No common allergens listed.';
+  const sourceNote = r.source === 'TheMealDB'
+    ? `Imported live from <a href="https://www.themealdb.com/meal/${esc(String(r.id).replace('live-', ''))}" target="_blank" rel="noopener">TheMealDB</a>. Time, diet and allergen tags are estimated automatically - always check labels if you have allergies.`
+    : 'A Savora guide recipe. Nutrition values are estimates.';
+
+  const pantryHint = state.pantry.length
+    ? `<p class="pantry-hint">You have <strong>${pm.matched} of ${pm.total}</strong> ingredients.${pm.missing.length ? ' Missing: ' + esc(pm.missing.join(', ')) + '.' : ' Everything is covered!'}</p>`
+    : '<p class="pantry-hint">Tip: add your ingredients in the Pantry tab to see what you already have.</p>';
+
+  dlg.innerHTML = `
+    <div class="modal-media" style="--hue:${hueFor(r.cuisine)}">
+      ${media}
+      <span class="emoji" aria-hidden="true">${esc(r.emoji || '🍽️')}</span>
+      <button type="button" class="modal-close" data-action="close-modal" aria-label="Close">✕</button>
+      <div class="modal-heading">
+        <p class="eyebrow">${esc(r.cuisine)} · ${esc(r.difficulty)} · ${score}% match</p>
+        <h2 id="modal-title">${esc(r.name)}</h2>
+        <p>${r.time} min · ${r.servings} servings${r.source === 'TheMealDB' ? ' · live import' : ''}</p>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-actions">
+        <button type="button" class="btn primary" data-action="cook" data-id="${esc(r.id)}">▶ Start cooking</button>
+        <button type="button" class="btn ${fav ? 'on' : ''}" data-action="fav" data-id="${esc(r.id)}" data-heart="${esc(r.id)}" aria-pressed="${fav}">${fav ? '♥ Saved' : '♡ Save'}</button>
+        <button type="button" class="btn ghost" data-action="add-list" data-id="${esc(r.id)}">🛒 Add to list</button>
+        <span class="stars" data-stars="${esc(r.id)}" role="group" aria-label="Your rating">${starsHTML(r.id)}</span>
+        <span class="muted" id="rate-hint" style="font-size:12px">${state.ratings[r.id] ? 'Your rating: ' + state.ratings[r.id] + '/5' : 'Rate this recipe'}</span>
+        <span style="flex:1"></span>
+        <button type="button" class="btn ghost sm" data-action="copy" data-id="${esc(r.id)}" title="Copy ingredients" aria-label="Copy ingredients">📋 Copy</button>
+      </div>
+      <div class="chips" style="margin-bottom:14px">${dietChips}</div>
+      ${pantryHint}
+      <div class="modal-cols">
+        <section>
+          <h3>Ingredients</h3>
+          <ul class="ingredients">${ingRows}</ul>
+        </section>
+        <section>
+          <h3>Method</h3>
+          <ol class="steps">${stepsHTML}</ol>
+        </section>
+      </div>
+      ${nutri}
+      <p class="source-note">${allergenText} ${sourceNote}</p>
+    </div>`;
+
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('.modal-close').focus();
+}
+
+function refreshStars(id) {
+  document.querySelectorAll(`[data-stars="${id}"]`).forEach(el => { el.innerHTML = starsHTML(id); });
+}
+function refreshHearts(id) {
+  const on = !!state.favorites[id];
+  document.querySelectorAll(`[data-heart="${id}"]`).forEach(el => {
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-pressed', String(on));
+    if (el.classList.contains('heart')) el.textContent = on ? '♥' : '♡';
+    else el.innerHTML = on ? '♥ Saved' : '♡ Save';
+  });
+}
+function updateRateHint(id) {
+  const hint = document.getElementById('rate-hint');
+  if (hint) hint.textContent = state.ratings[id] ? 'Your rating: ' + state.ratings[id] + '/5' : 'Rate this recipe';
+}
+
+/* ---------- TheMealDB live import ---------- */
+const ALLERGEN_HINTS = {
+  gluten: ['flour','bread','breadcrumbs','pasta','spaghetti','macaroni','noodle','noodles','couscous','wheat','barley','panko','baguette','bun','buns','cracker','crackers','beer','pastry'],
+  dairy: ['milk','cheese','butter','cream','yogurt','yoghurt','parmesan','mozzarella','feta','paneer','ghee','mascarpone','ricotta'],
+  eggs: ['egg','eggs','mayonnaise','mayo'],
+  nuts: ['almond','almonds','cashew','cashews','walnut','walnuts','pecan','pecans','pistachio','pistachios','peanut','peanuts','hazelnut','hazelnuts','pine nut','pine nuts'],
+  shellfish: ['shrimp','prawn','prawns','crab','lobster','clam','clams','mussel','mussels','oyster','oysters','scallop','scallops'],
+  fish: ['fish','salmon','tuna','cod','anchovy','anchovies','sardine','sardines','haddock','tilapia','fish sauce','worcestershire'],
+  soy: ['soy','tofu','tempeh','edamame','miso','soy sauce'],
+  sesame: ['sesame','tahini']
+};
+const MEAT_WORDS = ['chicken','beef','pork','lamb','turkey','bacon','sausage','sausages','ham','prosciutto','salami','chorizo','duck','veal','goat','meat','meatballs','fish','salmon','tuna','cod','anchovy','shrimp','prawns','crab','lobster','oyster','mussels','clams','scallops'];
+const ANIMAL_WORDS = ['milk','cheese','butter','cream','yogurt','yoghurt','egg','eggs','honey','ghee','paneer','mayonnaise','mayo','parmesan','mozzarella','feta','ricotta','mascarpone'];
+const EMOJI_BY_CATEGORY = { Beef:'🥩', Chicken:'🍗', Dessert:'🍰', Lamb:'🍖', Miscellaneous:'🍽️', Pasta:'🍝', Pork:'🥓', Seafood:'🐟', Side:'🥗', Starter:'🥟', Vegan:'🥬', Vegetarian:'🥕', Breakfast:'🍳', Goat:'🍖' };
+
+function mapMeal(m) {
+  if (!m || !m.idMeal || !m.strMeal) return null;
+  const list = [];
+  for (let i = 1; i <= 20; i++) {
+    const name = String(m['strIngredient' + i] || '').trim();
+    const qty = String(m['strMeasure' + i] || '').trim();
+    if (name) list.push({ name, qty });
+  }
+  const instructions = String(m.strInstructions || '');
+  const steps = instructions.split(/\r?\n+/)
+    .map(s => s.replace(/^\s*step\s*\d+[:.)]?\s*/i, '').trim())
+    .filter(s => s.length > 3);
+  const text = (m.strMeal + ' ' + list.map(i => i.name).join(' ') + ' ' + instructions).toLowerCase();
+  const tokens = new Set(text.replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean));
+  const hasAny = words => words.some(w => w.includes(' ') ? text.includes(w) : tokens.has(w));
+  const countAny = words => words.reduce((n, w) => n + (tokens.has(w) ? 1 : 0), 0);
+
+  const allergens = Object.keys(ALLERGEN_HINTS).filter(a => hasAny(ALLERGEN_HINTS[a]));
+  const hasMeat = hasAny(MEAT_WORDS);
+  const hasAnimal = hasAny(ANIMAL_WORDS);
+  const diets = [];
+  if (!hasMeat) { diets.push('vegetarian'); if (!hasAnimal) diets.push('vegan'); }
+  if (!allergens.includes('gluten')) diets.push('gluten-free');
+  if (!allergens.includes('dairy')) diets.push('dairy-free');
+  if (hasMeat || hasAny(['egg','eggs','cheese','tofu','lentils','beans','chickpeas'])) diets.push('high-protein');
+
+  const time = clamp(Math.round((15 + list.length * 2 + steps.length * 5) / 5) * 5, 10, 120);
+  const difficulty = steps.length >= 14 ? 'Hard' : (steps.length >= 9 || list.length >= 14) ? 'Medium' : 'Easy';
+  const flavor = {
+    spicy: clamp(countAny(['chili','chilli','chilies','cayenne','sriracha','gochujang','jalapeno','harissa','paprika']), 0, 5),
+    sweet: clamp(countAny(['sugar','honey','syrup','chocolate','caramel']) + 1, 0, 5),
+    savory: 4,
+    sour: clamp(countAny(['lemon','lime','vinegar','tamarind']), 0, 5),
+    fresh: clamp(countAny(['basil','cilantro','mint','parsley','cucumber','salad','spinach','lime']), 0, 5)
+  };
+  const thumb = String(m.strMealThumb || '');
+  const image = thumb.startsWith('https://www.themealdb.com/') ? thumb : '';
+
+  return {
+    id: 'live-' + m.idMeal,
+    name: m.strMeal,
+    emoji: EMOJI_BY_CATEGORY[m.strCategory] || '🍽️',
+    cuisine: m.strArea || 'International',
+    time, difficulty, servings: 4,
+    diets: [...new Set(diets)],
+    allergens,
+    flavor,
+    nutrition: null,
+    ingredients: list,
+    steps,
+    image,
+    source: 'TheMealDB',
+    estimated: true
+  };
+}
+
+function mergeLive(meals) {
+  const mapped = meals.map(mapMeal).filter(Boolean);
+  const known = new Set(liveRecipes.map(r => r.id));
+  let added = 0;
+  for (const r of mapped) {
+    if (!known.has(r.id)) { liveRecipes.push(r); known.add(r.id); added++; }
+  }
+  if (liveRecipes.length > 80) liveRecipes = liveRecipes.slice(-80);
+  cuisineKey = '';
+  liveBusy = false;
+  renderView();
+  setLiveStatus(added ? 'Loaded ' + added + ' live recipe' + (added === 1 ? '' : 's') : 'No new live recipes');
+}
+
+let liveStatusTimer = null;
+function setLiveStatus(msg, busy) {
+  const el = $('#live-status');
+  if (!el) return;
+  clearTimeout(liveStatusTimer);
+  if (busy) { el.innerHTML = '<span class="spin"></span>'; return; }
+  el.textContent = msg || '';
+  if (msg) liveStatusTimer = setTimeout(() => { el.textContent = ''; }, 4200);
+}
+
+async function fetchLiveRandom(n = 8) {
+  if (liveBusy) return;
+  liveBusy = true;
+  const token = ++liveToken;
+  setLiveStatus('', true);
+  renderView();
+  try {
+    const results = await Promise.all(Array.from({ length: n }, () =>
+      fetch('https://www.themealdb.com/api/json/v1/1/random.php')
+        .then(r => r.json()).catch(() => null)));
+    if (token !== liveToken) return;
+    const meals = results.map(d => d && d.meals && d.meals[0]).filter(Boolean);
+    if (!meals.length) throw new Error('empty');
+    mergeLive(meals);
+  } catch (e) {
+    if (token !== liveToken) return;
+    liveBusy = false;
+    renderView();
+    setLiveStatus('Live import unavailable');
+    toast('Could not reach TheMealDB. Local recipes still work offline.');
+  }
+}
+
+async function fetchLiveSearch(q) {
+  if (liveBusy) return;
+  liveBusy = true;
+  const token = ++liveToken;
+  setLiveStatus('', true);
+  renderView();
+  try {
+    const res = await fetch('https://www.themealdb.com/api/json/v1/1/search.php?s=' + encodeURIComponent(q));
+    const data = await res.json();
+    if (token !== liveToken) return;
+    const meals = (data.meals || []).slice(0, 24);
+    if (!meals.length) {
+      liveBusy = false;
+      renderView();
+      setLiveStatus('No live matches for "' + q + '"');
+      return;
+    }
+    mergeLive(meals);
+  } catch (e) {
+    if (token !== liveToken) return;
+    liveBusy = false;
+    renderView();
+    setLiveStatus('Live import unavailable');
+    toast('Could not reach TheMealDB. Local recipes still work offline.');
+  }
+}
+/* ---------- DOM helpers + UI actions ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function setView(v) {
+  state.view = v;
+  renderView();
+}
+
+function toggleFavorite(id) {
+  const on = !state.favorites[id];
+  if (on) state.favorites[id] = true; else delete state.favorites[id];
+  renderView();
+  refreshHearts(id);
+  toast(on ? 'Saved to favorites' : 'Removed from favorites');
+}
+
+function rateRecipe(id, val) {
+  if (state.ratings[id] === val) delete state.ratings[id];
+  else state.ratings[id] = val;
+  renderView();
+  refreshStars(id);
+  updateRateHint(id);
+  toast(state.ratings[id] ? 'Rated ' + val + '/5 - profile tuned' : 'Rating cleared');
+}
+
+function removePantryItem(value) {
+  state.pantry = state.pantry.filter(p => p !== value);
+  invalidatePantry();
+  renderPantry();
+  saveState();
+}
+
+async function copyIngredients(id) {
+  const r = findRecipe(id);
+  if (!r) return;
+  const text = r.name + '\n\n' + ings(r).map(i => '- ' + (i.qty ? i.qty + ' ' : '') + i.name).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Ingredients copied');
+  } catch (e) {
+    toast('Could not copy - clipboard blocked');
+  }
+}
+
+/* ---------- profile + filter controls ---------- */
+function syncCuisineOptions() {
+  const cuisines = allCuisines();
+  const key = cuisines.join('|');
+  if (key === cuisineKey) return;
+  cuisineKey = key;
+  const sel = $('#f-cuisine');
+  const cur = state.filters.cuisine;
+  sel.innerHTML = '<option value="all">Any cuisine</option>' +
+    cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  sel.value = cuisines.includes(cur) ? cur : 'all';
+  if (sel.value !== cur) state.filters.cuisine = 'all';
+}
+
+function syncFilterInputs() {
+  $('#f-cuisine').value = state.filters.cuisine;
+  $('#f-diet').value = state.filters.diet;
+  $('#f-time').value = state.filters.time;
+  $('#f-difficulty').value = state.filters.difficulty;
+  $('#f-sort').value = state.filters.sort;
+}
+
+function buildProfileChips() {
+  $('#cuisine-chips').innerHTML = allCuisines().map(c =>
+    `<button type="button" class="chip-toggle" data-kind="cuisine" data-value="${esc(c)}" aria-pressed="${state.profile.cuisines.includes(c)}">${esc(c)}</button>`
+  ).join('');
+  $('#diet-chips').innerHTML = DIETS.map(d =>
+    `<button type="button" class="chip-toggle" data-kind="diet" data-value="${esc(d)}" aria-pressed="${state.profile.diets.includes(d)}">${esc(d.replace(/-/g, ' '))}</button>`
+  ).join('');
+  $('#allergen-chips').innerHTML = ALLERGENS.map(a =>
+    `<button type="button" class="chip-toggle avoid" data-kind="allergen" data-value="${esc(a)}" aria-pressed="${state.profile.allergens.includes(a)}">${esc(a)}</button>`
+  ).join('');
+}
+
+function buildFlavorSliders() {
+  $('#flavor-sliders').innerHTML = FLAVORS.map(([k, label]) =>
+    `<div class="slider-row"><label for="fl-${k}">${label}</label><input id="fl-${k}" type="range" min="1" max="5" step="1" data-flavor="${k}" value="${state.profile.flavors[k]}" aria-label="${label}"><output id="fl-${k}-out">${state.profile.flavors[k]}</output></div>`
+  ).join('');
+}
+
+function syncProfileInputs() {
+  const p = state.profile;
+  $('#maxtime').value = p.maxTime;
+  $('#maxtime-out').textContent = p.maxTime + ' min';
+  $('#skill').value = p.skill;
+  FLAVORS.forEach(([k]) => {
+    const el = document.getElementById('fl-' + k);
+    if (el) el.value = p.flavors[k];
+    const out = document.getElementById('fl-' + k + '-out');
+    if (out) out.textContent = p.flavors[k];
+  });
+}
+
+/* ---------- event wiring ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (el) {
+    const action = el.dataset.action;
+    if (action === 'open') { openRecipe(el.dataset.id); return; }
+    if (action === 'fav') { e.stopPropagation(); toggleFavorite(el.dataset.id); return; }
+    if (action === 'rate') { e.stopPropagation(); rateRecipe(el.dataset.id, Number(el.dataset.value)); return; }
+    if (action === 'pantry-remove') { removePantryItem(el.dataset.value); return; }
+    if (action === 'copy') { copyIngredients(el.dataset.id); return; }
+    if (action === 'cook') { startCooking(el.dataset.id); return; }
+    if (action === 'add-list') { addRecipeToShopping(findRecipe(el.dataset.id)); return; }
+    if (action === 'shop-remove') {
+      state.shopping = state.shopping.filter(x => x.key !== el.dataset.key);
+      renderShopping();
+      saveState();
+      return;
+    }
+    if (action === 'exit-cook') { $('#cook-modal').close(); return; }
+    if (action === 'cook-prev') { cookStep(-1); return; }
+    if (action === 'cook-next') { cookStep(1); return; }
+    if (action === 'cook-timer') { toggleCookTimer(Number(el.dataset.seconds)); return; }
+    if (action === 'close-modal') { $('#recipe-modal').close(); return; }
+  }
+  const nav = e.target.closest('[data-view]');
+  if (nav && nav.tagName === 'BUTTON') setView(nav.dataset.view);
+});
+
+document.addEventListener('keydown', e => {
+  const cookDlg = $('#cook-modal');
+  if (cookDlg && cookDlg.open) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); cookStep(1); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); cookStep(-1); return; }
+  }
+  const tag = document.activeElement ? document.activeElement.tagName : '';
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(tag)) {
+    e.preventDefault();
+    $('#search').focus();
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && document.activeElement &&
+      document.activeElement.classList.contains('card')) {
+    e.preventDefault();
+    openRecipe(document.activeElement.dataset.id);
+  }
+});
+
+const searchEl = $('#search');
+searchEl.addEventListener('input', () => {
+  state.query = searchEl.value;
+  if (state.view !== 'explore') state.view = 'explore';
+  renderView();
+  if (state.live) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const q = state.query.trim();
+      if (q.length >= 2) fetchLiveSearch(q);
+    }, 500);
+  }
+});
+
+$('#f-cuisine').addEventListener('change', e => { state.filters.cuisine = e.target.value; renderView(); });
+$('#f-diet').addEventListener('change', e => { state.filters.diet = e.target.value; renderView(); });
+$('#f-time').addEventListener('change', e => { state.filters.time = e.target.value; renderView(); });
+$('#f-difficulty').addEventListener('change', e => { state.filters.difficulty = e.target.value; renderView(); });
+$('#f-sort').addEventListener('change', e => { state.filters.sort = e.target.value; renderView(); });
+
+$('#reset-filters').addEventListener('click', () => {
+  state.filters = { ...DEFAULT_FILTERS };
+  syncFilterInputs();
+  renderView();
+  toast('Filters cleared');
+});
+
+$('#surprise').addEventListener('click', () => {
+  const list = applyFilters(activeRecipes());
+  if (!list.length) { toast('No recipes match your filters'); return; }
+  openRecipe(list[Math.floor(Math.random() * list.length)].id);
+});
+
+$('#profile-toggle').addEventListener('click', () => {
+  const panel = $('#profile-panel');
+  const opening = panel.hidden;
+  panel.hidden = !opening;
+  $('#profile-toggle').setAttribute('aria-expanded', String(opening));
+  if (opening) {
+    buildProfileChips();
+    syncProfileInputs();
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+});
+
+$('#profile-panel').addEventListener('click', e => {
+  const chip = e.target.closest('.chip-toggle');
+  if (!chip) return;
+  const kind = chip.dataset.kind;
+  const val = chip.dataset.value;
+  const key = kind === 'cuisine' ? 'cuisines' : kind === 'diet' ? 'diets' : 'allergens';
+  const arr = state.profile[key];
+  const idx = arr.indexOf(val);
+  if (idx >= 0) arr.splice(idx, 1); else arr.push(val);
+  chip.setAttribute('aria-pressed', String(idx < 0));
+  $('#profile-dot').classList.toggle('on', hasProfile());
+  renderView();
+});
+
+$('#profile-panel').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.flavor) {
+    state.profile.flavors[t.dataset.flavor] = Number(t.value);
+    const out = document.getElementById('fl-' + t.dataset.flavor + '-out');
+    if (out) out.textContent = t.value;
+    $('#profile-dot').classList.toggle('on', hasProfile());
+    renderView();
+  } else if (t.id === 'maxtime') {
+    state.profile.maxTime = Number(t.value);
+    $('#maxtime-out').textContent = t.value + ' min';
+    $('#profile-dot').classList.toggle('on', hasProfile());
+    renderView();
+  }
+});
+
+$('#skill').addEventListener('change', e => {
+  state.profile.skill = e.target.value;
+  $('#profile-dot').classList.toggle('on', hasProfile());
+  renderView();
+});
+
+$('#reset-profile').addEventListener('click', () => {
+  state.profile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
+  buildProfileChips();
+  syncProfileInputs();
+  $('#profile-dot').classList.remove('on');
+  renderView();
+  toast('Taste profile reset');
+});
+
+$('#live-toggle').addEventListener('change', e => {
+  state.live = e.target.checked;
+  if (state.live) {
+    const q = state.query.trim();
+    if (q.length >= 2) fetchLiveSearch(q);
+    else if (!liveRecipes.length) fetchLiveRandom(8);
+    else renderView();
+  } else {
+    liveBusy = false;
+    liveToken++;
+    setLiveStatus('');
+    renderView();
+  }
+});
+
+const pantryInput = $('#pantry-input');
+let pantryTimer = null;
+pantryInput.addEventListener('input', () => {
+  clearTimeout(pantryTimer);
+  pantryTimer = setTimeout(() => {
+    state.pantry = pantryInput.value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+    invalidatePantry();
+    renderPantry();
+    saveState();
+  }, 220);
+});
+
+$('#only-can-make').addEventListener('change', e => {
+  state.onlyCanMake = e.target.checked;
+  renderView();
+});
+
+const dlg = $('#recipe-modal');
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+const cookDlg = $('#cook-modal');
+cookDlg.addEventListener('close', () => {
+  stopCookTimer();
+  releaseWakeLock();
+  cookState.id = null;
+});
+cookDlg.addEventListener('click', e => { if (e.target === cookDlg) cookDlg.close(); });
+cookDlg.addEventListener('change', e => {
+  const cb = e.target.closest('[data-cook-ing]');
+  if (!cb) return;
+  const name = cb.dataset.cookIng;
+  if (cb.checked) cookState.checked.add(name); else cookState.checked.delete(name);
+  const li = cb.closest('li');
+  if (li) li.classList.toggle('used', cb.checked);
+});
+
+$('#shop-list').addEventListener('change', e => {
+  const cb = e.target.closest('[data-shop-key]');
+  if (!cb) return;
+  const item = state.shopping.find(x => x.key === cb.dataset.shopKey);
+  if (!item) return;
+  item.done = cb.checked;
+  renderShopping();
+  saveState();
+});
+
+$('#shop-copy').addEventListener('click', async () => {
+  const text = shoppingText();
+  if (!text) { toast('Nothing left to buy'); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Shopping list copied');
+  } catch (e) {
+    toast('Could not copy - clipboard blocked');
+  }
+});
+
+$('#shop-download').addEventListener('click', () => {
+  const text = shoppingText();
+  if (!text) { toast('Nothing left to buy'); return; }
+  downloadText(text, 'shopping-list.txt');
+  toast('Downloaded shopping-list.txt');
+});
+
+$('#shop-csv').addEventListener('click', () => {
+  const text = shoppingCSV();
+  if (!state.shopping.some(i => !i.done)) { toast('Nothing left to buy'); return; }
+  downloadText(text, 'shopping-list.csv', 'text/csv;charset=utf-8');
+  toast('Downloaded shopping-list.csv');
+});
+
+$('#shop-clear-checked').addEventListener('click', () => {
+  const n = state.shopping.filter(i => i.done).length;
+  if (!n) { toast('No checked items'); return; }
+  state.shopping = state.shopping.filter(i => !i.done);
+  renderShopping();
+  saveState();
+  toast('Cleared ' + n + ' checked item' + (n === 1 ? '' : 's'));
+});
+
+$('#shop-clear-all').addEventListener('click', () => {
+  if (!state.shopping.length) return;
+  if (!window.confirm('Clear the entire shopping list?')) return;
+  state.shopping = [];
+  renderShopping();
+  saveState();
+  toast('Shopping list cleared');
+});
+
+/* ---------- boot ---------- */
+function init() {
+  $('#f-diet').innerHTML = '<option value="all">Any diet</option>' +
+    DIETS.map(d => `<option value="${d}">${d.replace(/-/g, ' ')}</option>`).join('');
+
+  buildFlavorSliders();
+  buildProfileChips();
+  syncProfileInputs();
+
+  searchEl.value = state.query;
+  $('#live-toggle').checked = state.live;
+  $('#only-can-make').checked = state.onlyCanMake;
+
+  syncCuisineOptions();
+  syncFilterInputs();
+  renderView();
+
+  if (state.live && !liveRecipes.length) {
+    const q = state.query.trim();
+    if (q.length >= 2) fetchLiveSearch(q); else fetchLiveRandom(8);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
