@@ -19,7 +19,7 @@
   --radius:18px;
 }
 @media (prefers-color-scheme: dark){
-  :root{
+  :root:not([data-theme="light"]){
     color-scheme: dark;
     --bg:#14100c; --surface:#1e1813; --surface-2:#282019; --surface-3:#33291f;
     --ink:#f6eee4; --ink-2:#d8cbbd; --muted:#a3968a;
@@ -29,6 +29,16 @@
     --shadow-sm:0 1px 2px rgba(0,0,0,.3);
     --shadow:0 10px 30px -18px rgba(0,0,0,.8), 0 2px 6px rgba(0,0,0,.3);
   }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#14100c; --surface:#1e1813; --surface-2:#282019; --surface-3:#33291f;
+  --ink:#f6eee4; --ink-2:#d8cbbd; --muted:#a3968a;
+  --line:#2f261d; --line-2:#3d3125;
+  --accent:#ff7a4d; --accent-2:#ff9469; --accent-soft:#3a2118;
+  --green:#7bc79a; --green-soft:#1c2c22; --gold:#ffc94d;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --shadow:0 10px 30px -18px rgba(0,0,0,.8), 0 2px 6px rgba(0,0,0,.3);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -45,6 +55,9 @@ a{color:var(--accent)}
 [hidden]{display:none!important}
 ::selection{background:var(--accent-soft); color:var(--ink)}
 .wrap{max-width:1200px; margin:0 auto; padding:0 22px}
+main.wrap{display:flex; flex-direction:column}
+main.wrap > .tabs-row{order:0}
+main.wrap > [data-view-panel]{order:1}
 .muted{color:var(--muted)}
 
 /* ---------- header ---------- */
@@ -189,6 +202,22 @@ input[type=range]{width:100%; accent-color:var(--accent); height:20px}
   background:var(--surface); color:var(--ink); font:inherit; font-size:13px; outline:none;
 }
 .panel-note{margin:14px 0 0; font-size:11.5px; color:var(--muted); border-top:1px dashed var(--line); padding-top:12px}
+.settings-block{margin-top:18px; padding-top:18px; border-top:1px dashed var(--line)}
+.panel-head + .settings-block{margin-top:2px; padding-top:0; border-top:0}
+.settings-block-head{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:11px}
+.settings-block-head h3{margin:0; font-size:17px}
+.settings-block-head p{margin:0; font-size:12.5px; color:var(--muted)}
+.settings-block .panel-grid{margin-top:4px}
+.settings-block > .switch{margin-top:2px}
+.theme-seg{display:inline-flex; gap:3px; padding:4px; border-radius:999px; background:var(--surface-2); border:1px solid var(--line)}
+.theme-opt{position:relative; cursor:pointer}
+.theme-opt input{position:absolute; opacity:0; width:0; height:0}
+.theme-opt span{display:inline-flex; align-items:center; padding:7px 15px; border-radius:999px; font-size:13px; font-weight:650; color:var(--muted); transition:background .15s, color .15s}
+.theme-opt input:checked + span{background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm)}
+.theme-opt input:focus-visible + span{outline:2px solid var(--accent); outline-offset:1px}
+:root[data-theme="dark"] .chip-toggle[aria-pressed="true"].avoid{background:#3a1d1d; color:#ff9a9a; border-color:#a55}
+.load-more{display:flex; justify-content:center; align-items:center; gap:12px; flex-wrap:wrap; margin:22px 0 6px; min-height:38px}
+.load-more .btn[disabled]{opacity:.55; pointer-events:none}
 
 /* ---------- grid + cards ---------- */
 .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(252px,1fr)); gap:17px}
@@ -472,6 +501,12 @@ footer .wrap{display:flex; justify-content:space-between; gap:14px; flex-wrap:wr
   html{scroll-behavior:auto}
 }
 </style>
+<script>
+try {
+  const saved = JSON.parse(localStorage.getItem('savora.v1') || '{}');
+  if (saved.theme === 'light' || saved.theme === 'dark') document.documentElement.dataset.theme = saved.theme;
+} catch (e) {}
+</script>
 </head>
 <body>
 <header class="topbar">
@@ -489,13 +524,12 @@ footer .wrap{display:flex; justify-content:space-between; gap:14px; flex-wrap:wr
     </div>
     <div class="top-actions">
       <span id="live-status" class="muted" style="font-size:11.5px" aria-live="polite"></span>
-      <label class="switch" title="Load recipes from TheMealDB">
-        <input type="checkbox" id="live-toggle">
-        <span class="track" aria-hidden="true"></span>
-        <span>Live recipes</span>
-      </label>
       <button type="button" class="btn ghost" id="profile-toggle" aria-expanded="false" aria-controls="profile-panel">
         Taste profile <span class="profile-dot" id="profile-dot" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="btn ghost" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel" aria-label="Open settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink:0"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1 1 0 0 0 .2 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.8.2 1 1 0 0 0-.2.6V21a2 2 0 0 1-4 0v-.1a1 1 0 0 0-1.8-.2 1 1 0 0 0-1.8.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0-.2-1.8 1 1 0 0 0-.6-.2H3a2 2 0 0 1 0-4h.1a1 1 0 0 0 .6-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.8-.2 1 1 0 0 0 .2-.6V3a2 2 0 0 1 4 0v.1a1 1 0 0 0 1.8.2 1 1 0 0 0 1.8-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0 .2 1.8c.2.1.4.2.6.2H21a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.6.2z"/></svg>
+        Settings
       </button>
     </div>
   </div>
@@ -544,6 +578,36 @@ footer .wrap{display:flex; justify-content:space-between; gap:14px; flex-wrap:wr
     <p class="panel-note">Allergies are hard filters: recipes containing anything you avoid are hidden. Diet choices are filters too. Everything stays in this browser.</p>
   </section>
 
+  <section class="panel" id="settings-panel" hidden aria-label="Settings">
+    <div class="panel-head">
+      <div>
+        <h2>Settings</h2>
+        <p>Choose how Savora looks and manage recipe imports.</p>
+      </div>
+    </div>
+    <div class="settings-block">
+      <div class="settings-block-head">
+        <h3>Appearance</h3>
+        <p>Choose how Savora looks.</p>
+      </div>
+      <div class="theme-seg" role="radiogroup" aria-label="Color theme">
+        <label class="theme-opt"><input type="radio" name="theme" value="system"> <span>System</span></label>
+        <label class="theme-opt"><input type="radio" name="theme" value="light"> <span>Light</span></label>
+        <label class="theme-opt"><input type="radio" name="theme" value="dark"> <span>Dark</span></label>
+      </div>
+    </div>
+    <div class="settings-block">
+      <div class="settings-block-head">
+        <h3>Live recipes</h3>
+        <p>Automatically pull extra recipes from TheMealDB so you always have more to explore.</p>
+      </div>
+      <label class="switch" title="Load recipes from TheMealDB">
+        <input type="checkbox" id="live-toggle">
+        <span class="track" aria-hidden="true"></span>
+        <span>Live recipes from TheMealDB</span>
+      </label>
+    </div>
+  </section>
   <div class="tabs-row">
     <nav class="tabs" role="tablist" aria-label="Views">
       <button type="button" role="tab" data-view="explore" aria-selected="true">Explore</button>
@@ -557,6 +621,13 @@ footer .wrap{display:flex; justify-content:space-between; gap:14px; flex-wrap:wr
   <section data-view-panel="explore">
     <div class="toolbar">
       <label class="field"><span>Cuisine</span><select id="f-cuisine"><option value="all">Any cuisine</option></select></label>
+      <label class="field"><span>Type</span><select id="f-course">
+        <option value="all">Any type</option>
+        <option value="Breakfast">Breakfast</option>
+        <option value="Appetizer">Appetizer</option>
+        <option value="Entree">Entree</option>
+        <option value="Dessert">Dessert</option>
+      </select></label>
       <label class="field"><span>Diet</span><select id="f-diet"><option value="all">Any diet</option></select></label>
       <label class="field"><span>Time</span><select id="f-time">
         <option value="any">Any time</option>
@@ -584,6 +655,10 @@ footer .wrap{display:flex; justify-content:space-between; gap:14px; flex-wrap:wr
     </div>
     <div class="status-line" id="explore-status" aria-live="polite"></div>
     <div class="grid" id="explore-grid"></div>
+    <div class="load-more" id="explore-more" hidden>
+      <button type="button" class="btn" id="explore-load-more">Load more recipes</button>
+      <span class="muted" id="explore-load-note" style="font-size:12px">More recipes from TheMealDB</span>
+    </div>
   </section>
 
   <section data-view-panel="foryou" hidden>
@@ -1169,14 +1244,14 @@ const DEFAULT_PROFILE = {
   maxTime: 60,
   skill: 'any'
 };
-const DEFAULT_FILTERS = { cuisine:'all', diet:'all', time:'any', difficulty:'all', sort:'match' };
+const DEFAULT_FILTERS = { cuisine:'all', course:'all', diet:'all', time:'any', difficulty:'all', sort:'match' };
 
 function defaultState() {
   return {
     profile: JSON.parse(JSON.stringify(DEFAULT_PROFILE)),
     ratings: {}, favorites: {}, pantry: [], shopping: [],
-    onlyCanMake: false, live: false, view: 'explore',
-    query: '', filters: { ...DEFAULT_FILTERS }
+    onlyCanMake: false, live: true, liveSet: false, view: 'explore',
+    theme: 'system', query: '', filters: { ...DEFAULT_FILTERS }
   };
 }
 
@@ -1247,7 +1322,9 @@ function loadState() {
           }))
         : [],
       onlyCanMake: !!s.onlyCanMake,
-      live: !!s.live,
+      live: s.liveSet ? s.live !== false : true,
+      liveSet: !!s.liveSet,
+      theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : 'system',
       view: ['explore', 'foryou', 'pantry', 'favorites', 'shopping'].includes(s.view) ? s.view : 'explore',
       query: typeof s.query === 'string' ? s.query : ''
     };
@@ -1267,6 +1344,19 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushSave();
 });
 
+/* ---------- theme ---------- */
+function syncThemeInputs() {
+  document.querySelectorAll('input[name="theme"]').forEach(input => {
+    input.checked = input.value === state.theme;
+  });
+}
+function applyTheme(theme = state.theme) {
+  const root = document.documentElement;
+  if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+  else delete root.dataset.theme;
+  syncThemeInputs();
+}
+
 /* ---------- recipe helpers ---------- */
 function activeRecipes() { return state.live ? RECIPES.concat(liveRecipes) : RECIPES.slice(); }
 function findRecipe(id) { return activeRecipes().find(r => r.id === id); }
@@ -1279,6 +1369,14 @@ function allCuisines() {
   return [...new Set(activeRecipes().map(r => r.cuisine))].sort((a, b) => a.localeCompare(b));
 }
 function hueFor(s) { return hashStr(s || 'x') % 360; }
+function courseFor(r) {
+  if (r && r.course) return r.course;
+  const n = String(r && r.name || '').toLowerCase();
+  if (/(pancake|waffle|omelet|omelette|french toast|oatmeal|porridge|granola|smoothie|yogurt|chia|shakshuka|avocado toast|benedict|muffin|breakfast|bircher|acai)/.test(n)) return 'Breakfast';
+  if (/(brownie|cookie|cake|cheesecake|tiramisu|pudding|mousse|ice cream|sorbet|tart|crumble|cobbler|churro|baklava|panna cotta|macaron|sundae|donut|cannoli|flan|dessert|chocolate)/.test(n)) return 'Dessert';
+  if (/(salad|soup|dip|hummus|bruschetta|nacho|spring roll|wings|fries|slider|edamame|guacamole|caprese|salsa|starter|appetizer|garlic bread|mezze|satay|dumpling|gyoza|ceviche|carpaccio|deviled|arancini)/.test(n)) return 'Appetizer';
+  return 'Entree';
+}
 
 /* ---------- pantry ---------- */
 const STOP_WORDS = new Set(('fresh dried ground chopped minced sliced diced large small medium whole ' +
@@ -1384,6 +1482,7 @@ function applyFilters(list) {
     if (!passesProfile(r)) return false;
     if (q && !matchesQuery(r, q)) return false;
     if (f.cuisine !== 'all' && r.cuisine !== f.cuisine) return false;
+    if (f.course !== 'all' && courseFor(r) !== f.course) return false;
     if (f.diet !== 'all' && !(r.diets || []).includes(f.diet)) return false;
     if (f.time !== 'any' && r.time > Number(f.time)) return false;
     if (f.difficulty !== 'all' && r.difficulty !== f.difficulty) return false;
@@ -1512,6 +1611,17 @@ function renderExplore() {
   }
   if (state.pantry.length) status += ` <span>· ${state.pantry.length} pantry items</span>`;
   $('#explore-status').innerHTML = status;
+
+  const more = $('#explore-more');
+  if (more) {
+    const canLoad = state.live && !state.query.trim();
+    more.hidden = !canLoad;
+    const btn = $('#explore-load-more');
+    if (btn) {
+      btn.disabled = liveBusy;
+      btn.textContent = liveBusy ? 'Loading more...' : 'Load more recipes';
+    }
+  }
 }
 
 function renderForYou() {
@@ -1530,7 +1640,7 @@ function renderForYou() {
   $('#foryou-count').textContent = top.length + ' matches';
   $('#foryou-summary').innerHTML = hasProfile()
     ? `Tuned for <strong>${esc(profileSummary())}</strong>. Ratings and favorites keep sharpening it.`
-    : 'No profile yet - open the taste profile above to sharpen this feed.';
+    : 'No profile yet - open Settings to sharpen this feed.';
 }
 
 function renderPantryChips() {
@@ -1579,7 +1689,7 @@ function renderView() {
   else if (v === 'foryou') renderForYou();
   else if (v === 'pantry') renderPantry();
   else if (v === 'favorites') renderFavorites();
-  else renderShopping();
+  else if (v === 'shopping') renderShopping();
   saveState();
 }
 /* ---------- shopping list ---------- */
@@ -1924,6 +2034,8 @@ const MEAT_WORDS = ['chicken','beef','pork','lamb','turkey','bacon','sausage','s
 const ANIMAL_WORDS = ['milk','cheese','butter','cream','yogurt','yoghurt','egg','eggs','honey','ghee','paneer','mayonnaise','mayo','parmesan','mozzarella','feta','ricotta','mascarpone'];
 const EMOJI_BY_CATEGORY = { Beef:'🥩', Chicken:'🍗', Dessert:'🍰', Lamb:'🍖', Miscellaneous:'🍽️', Pasta:'🍝', Pork:'🥓', Seafood:'🐟', Side:'🥗', Starter:'🥟', Vegan:'🥬', Vegetarian:'🥕', Breakfast:'🍳', Goat:'🍖' };
 
+const COURSE_BY_CATEGORY = { Dessert:'Dessert', Starter:'Appetizer', Side:'Appetizer', Breakfast:'Breakfast' };
+
 function mapMeal(m) {
   if (!m || !m.idMeal || !m.strMeal) return null;
   const list = [];
@@ -1967,6 +2079,7 @@ function mapMeal(m) {
     name: m.strMeal,
     emoji: EMOJI_BY_CATEGORY[m.strCategory] || '🍽️',
     cuisine: m.strArea || 'International',
+    course: COURSE_BY_CATEGORY[m.strCategory] || 'Entree',
     time, difficulty, servings: 4,
     diets: [...new Set(diets)],
     allergens,
@@ -1987,7 +2100,7 @@ function mergeLive(meals) {
   for (const r of mapped) {
     if (!known.has(r.id)) { liveRecipes.push(r); known.add(r.id); added++; }
   }
-  if (liveRecipes.length > 80) liveRecipes = liveRecipes.slice(-80);
+  if (liveRecipes.length > 400) liveRecipes = liveRecipes.slice(-400);
   cuisineKey = '';
   liveBusy = false;
   renderView();
@@ -2068,6 +2181,12 @@ function toast(msg) {
 
 function setView(v) {
   state.view = v;
+  const profile = $('#profile-panel');
+  if (profile) profile.hidden = true;
+  const settings = $('#settings-panel');
+  if (settings) settings.hidden = true;
+  $('#profile-toggle').setAttribute('aria-expanded', 'false');
+  $('#settings-toggle').setAttribute('aria-expanded', 'false');
   renderView();
 }
 
@@ -2123,6 +2242,7 @@ function syncCuisineOptions() {
 
 function syncFilterInputs() {
   $('#f-cuisine').value = state.filters.cuisine;
+  $('#f-course').value = state.filters.course;
   $('#f-diet').value = state.filters.diet;
   $('#f-time').value = state.filters.time;
   $('#f-difficulty').value = state.filters.difficulty;
@@ -2221,6 +2341,7 @@ searchEl.addEventListener('input', () => {
 });
 
 $('#f-cuisine').addEventListener('change', e => { state.filters.cuisine = e.target.value; renderView(); });
+$('#f-course').addEventListener('change', e => { state.filters.course = e.target.value; renderView(); });
 $('#f-diet').addEventListener('change', e => { state.filters.diet = e.target.value; renderView(); });
 $('#f-time').addEventListener('change', e => { state.filters.time = e.target.value; renderView(); });
 $('#f-difficulty').addEventListener('change', e => { state.filters.difficulty = e.target.value; renderView(); });
@@ -2245,10 +2366,36 @@ $('#profile-toggle').addEventListener('click', () => {
   panel.hidden = !opening;
   $('#profile-toggle').setAttribute('aria-expanded', String(opening));
   if (opening) {
+    const settings = $('#settings-panel');
+    if (settings) settings.hidden = true;
+    $('#settings-toggle').setAttribute('aria-expanded', 'false');
     buildProfileChips();
     syncProfileInputs();
     panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+});
+
+$('#settings-toggle').addEventListener('click', () => {
+  const panel = $('#settings-panel');
+  const opening = panel.hidden;
+  panel.hidden = !opening;
+  $('#settings-toggle').setAttribute('aria-expanded', String(opening));
+  if (opening) {
+    const profile = $('#profile-panel');
+    if (profile) profile.hidden = true;
+    $('#profile-toggle').setAttribute('aria-expanded', 'false');
+    syncThemeInputs();
+    $('#live-toggle').checked = state.live;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+});
+
+document.querySelectorAll('input[name="theme"]').forEach(input => {
+  input.addEventListener('change', e => {
+    state.theme = e.target.value;
+    applyTheme();
+    saveState();
+  });
 });
 
 $('#profile-panel').addEventListener('click', e => {
@@ -2298,6 +2445,7 @@ $('#reset-profile').addEventListener('click', () => {
 
 $('#live-toggle').addEventListener('change', e => {
   state.live = e.target.checked;
+  state.liveSet = true;
   if (state.live) {
     const q = state.query.trim();
     if (q.length >= 2) fetchLiveSearch(q);
@@ -2310,6 +2458,23 @@ $('#live-toggle').addEventListener('change', e => {
     renderView();
   }
 });
+
+function loadMoreLive() {
+  if (!state.live || state.view !== 'explore' || state.query.trim() || liveBusy) return;
+  fetchLiveRandom(12);
+}
+$('#explore-load-more').addEventListener('click', loadMoreLive);
+
+let exploreObserver = null;
+function setupInfiniteExplore() {
+  if (!('IntersectionObserver' in window)) return;
+  const sentinel = $('#explore-more');
+  if (!sentinel) return;
+  exploreObserver = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) loadMoreLive();
+  }, { rootMargin: '500px 0px' });
+  exploreObserver.observe(sentinel);
+}
 
 const pantryInput = $('#pantry-input');
 let pantryTimer = null;
@@ -2413,6 +2578,8 @@ function init() {
   $('#live-toggle').checked = state.live;
   $('#only-can-make').checked = state.onlyCanMake;
 
+  applyTheme();
+  setupInfiniteExplore();
   syncCuisineOptions();
   syncFilterInputs();
   renderView();
