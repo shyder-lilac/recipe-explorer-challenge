@@ -1277,6 +1277,8 @@ let searchTimer = null;
 let saveTimer = null;
 let pantryCache = null;
 let cuisineKey = '';
+let exploreOrder = [];
+let exploreOrderKey = '';
 
 /* ---------- utilities ---------- */
 function esc(v = '') {
@@ -1613,7 +1615,26 @@ function weeklyPicks(aff) {
 /* ---------- views ---------- */
 function renderExplore() {
   const aff = affinityMap();
-  const list = sortScored(applyFilters(activeRecipes()), state.filters.sort, aff);
+  let list = sortScored(applyFilters(activeRecipes()), state.filters.sort, aff);
+  // Keep existing cards in place between renders so live imports stack at the
+  // bottom instead of re-sorting the whole page under the reader.
+  const orderKey = JSON.stringify([state.query, state.filters, state.live]);
+  if (orderKey !== exploreOrderKey) {
+    exploreOrderKey = orderKey;
+    exploreOrder = list.map(x => x.r.id);
+  } else {
+    const byId = new Map(list.map(x => [x.r.id, x]));
+    const stable = [];
+    for (const id of exploreOrder) {
+      const item = byId.get(id);
+      if (item) { stable.push(item); byId.delete(id); }
+    }
+    for (const item of list) {
+      if (byId.has(item.r.id)) { stable.push(item); byId.delete(item.r.id); }
+    }
+    list = stable;
+    exploreOrder = list.map(x => x.r.id);
+  }
   $('#explore-grid').innerHTML = list.length
     ? list.map(x => cardHTML(x.r, { score: x.s, showScore: state.filters.sort === 'match' })).join('')
     : emptyHTML('🍽️', 'No recipes match', 'Try clearing a filter or loosening your taste profile.');

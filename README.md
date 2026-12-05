@@ -18,7 +18,7 @@ Open `index.html` in any modern browser (double-click works). Everything is stor
 - **Cook mode** - a full-screen, one-step-at-a-time view with a progress bar, keyboard navigation, an ingredient checklist, and a one-tap countdown timer whenever a step mentions minutes. Cook mode always requests the screen wake lock.
 - **Weekly picks** - three deterministic picks per week (seeded by the ISO week), biased toward your profile and favorites.
 - **Favorites** - heart any recipe; favorites get a ranking boost.
-- **Live recipes** - on by default, importing from [TheMealDB](https://www.themealdb.com). Search with the header box to pull matching meals, or keep scrolling to load more. Diet, time, type and allergen tags for live imports are estimated automatically.
+- **Live recipes** - on by default, importing from [TheMealDB](https://www.themealdb.com). Search with the header box to pull matching meals, or keep scrolling to load more. New imports stack below what is already on screen, so the list never jumps. Diet, time, type and allergen tags for live imports are estimated automatically.
 - **Type filter** - narrow the Explore feed to breakfast, appetizers, entrees or desserts.
 
 ## Tips
