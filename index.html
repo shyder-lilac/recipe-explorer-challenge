@@ -209,6 +209,8 @@ input[type=range]{width:100%; accent-color:var(--accent); height:20px}
 .settings-block-head p{margin:0; font-size:12.5px; color:var(--muted)}
 .settings-block .panel-grid{margin-top:4px}
 .settings-block > .switch{margin-top:2px}
+.wake-note{margin:10px 0 0; font-size:11.5px; color:var(--muted)}
+.wake-note.active{color:var(--green)}
 .theme-seg{display:inline-flex; gap:3px; padding:4px; border-radius:999px; background:var(--surface-2); border:1px solid var(--line)}
 .theme-opt{position:relative; cursor:pointer}
 .theme-opt input{position:absolute; opacity:0; width:0; height:0}
@@ -606,6 +608,18 @@ try {
         <span class="track" aria-hidden="true"></span>
         <span>Live recipes from TheMealDB</span>
       </label>
+    </div>
+    <div class="settings-block">
+      <div class="settings-block-head">
+        <h3>Screen</h3>
+        <p>Keep phones and tablets from locking while you read or cook.</p>
+      </div>
+      <label class="switch" title="Keep the screen awake while Savora is open">
+        <input type="checkbox" id="awake-toggle">
+        <span class="track" aria-hidden="true"></span>
+        <span>Keep screen awake</span>
+      </label>
+      <p class="wake-note" id="wake-note"></p>
     </div>
   </section>
   <div class="tabs-row">
@@ -1251,7 +1265,7 @@ function defaultState() {
     profile: JSON.parse(JSON.stringify(DEFAULT_PROFILE)),
     ratings: {}, favorites: {}, pantry: [], shopping: [],
     onlyCanMake: false, live: true, liveSet: false, view: 'explore',
-    theme: 'system', query: '', filters: { ...DEFAULT_FILTERS }
+    theme: 'system', awake: true, query: '', filters: { ...DEFAULT_FILTERS }
   };
 }
 
@@ -1325,6 +1339,7 @@ function loadState() {
       live: s.liveSet ? s.live !== false : true,
       liveSet: !!s.liveSet,
       theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : 'system',
+      awake: typeof s.awake === 'boolean' ? s.awake : true,
       view: ['explore', 'foryou', 'pantry', 'favorites', 'shopping'].includes(s.view) ? s.view : 'explore',
       query: typeof s.query === 'string' ? s.query : ''
     };
@@ -1770,7 +1785,6 @@ function downloadText(text, filename, mime) {
 const cookState = { id: null, step: 0, checked: new Set() };
 let cookTimerInt = null;
 let cookTimerEnd = 0;
-let cookWake = null;
 
 function findMinutes(text) {
   const m = String(text).match(/(\d+)(?:\s*(?:-|to)\s*(\d+))?\s*(minutes?|mins?)/i);
@@ -1794,7 +1808,7 @@ function startCooking(id) {
   renderCook();
   const dlg = $('#cook-modal');
   if (!dlg.open) dlg.showModal();
-  requestWakeLock();
+  refreshWake();
 }
 
 function renderCook() {
@@ -1911,17 +1925,70 @@ function beep() {
     osc.onended = () => { try { ctx.close(); } catch (e) {} };
   } catch (e) {}
 }
-async function requestWakeLock() {
+/* ---------- keep screen awake ---------- */
+let awakeLock = null;
+let awakePending = false;
+let awakeError = '';
+function wakeSupported() { return 'wakeLock' in navigator && !!navigator.wakeLock; }
+function awakeWanted() {
+  const cook = $('#cook-modal');
+  return !!state.awake || !!(cook && cook.open);
+}
+function updateWakeNote() {
+  const note = $('#wake-note');
+  if (!note) return;
+  if (!wakeSupported()) {
+    note.textContent = 'This browser does not support keeping the screen awake.';
+    note.classList.remove('active');
+    return;
+  }
+  const on = !!awakeLock && !awakeLock.released;
+  note.classList.toggle('active', on);
+  if (!awakeWanted()) note.textContent = 'Off — the screen sleeps as usual.';
+  else if (on) note.textContent = 'On — the screen stays awake while Savora is visible.';
+  else if (awakeError === 'blocked') note.textContent = 'The browser is blocking the wake lock on this page.';
+  else note.textContent = 'Tap or press a key to activate.';
+}
+async function acquireWake() {
+  if (!wakeSupported() || awakePending) return;
+  if (!awakeWanted() || document.visibilityState !== 'visible') return;
+  if (awakeLock && !awakeLock.released) return;
+  awakePending = true;
   try {
-    if ('wakeLock' in navigator && navigator.wakeLock) {
-      cookWake = await navigator.wakeLock.request('screen');
-    }
-  } catch (e) { cookWake = null; }
+    const lock = await navigator.wakeLock.request('screen');
+    awakeLock = lock;
+    awakeError = '';
+    lock.addEventListener('release', () => {
+      if (awakeLock === lock) awakeLock = null;
+      updateWakeNote();
+    });
+  } catch (e) {
+    awakeLock = null;
+    awakeError = e && e.name === 'NotAllowedError' ? 'blocked' : 'failed';
+  } finally {
+    awakePending = false;
+    updateWakeNote();
+  }
 }
-function releaseWakeLock() {
-  try { if (cookWake) cookWake.release(); } catch (e) {}
-  cookWake = null;
+function releaseWake() {
+  const lock = awakeLock;
+  awakeLock = null;
+  try { if (lock && !lock.released) lock.release(); } catch (e) {}
+  updateWakeNote();
 }
+function refreshWake() {
+  if (awakeWanted()) acquireWake(); else releaseWake();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshWake();
+  else releaseWake();
+});
+['pointerdown', 'keydown', 'touchstart'].forEach(evt => {
+  window.addEventListener(evt, () => {
+    if (awakeWanted() && (!awakeLock || awakeLock.released)) acquireWake();
+  }, { passive: true });
+});
+window.addEventListener('pagehide', releaseWake);
 
 /* ---------- recipe detail ---------- */
 function openRecipe(id) {
@@ -2386,6 +2453,8 @@ $('#settings-toggle').addEventListener('click', () => {
     $('#profile-toggle').setAttribute('aria-expanded', 'false');
     syncThemeInputs();
     $('#live-toggle').checked = state.live;
+    $('#awake-toggle').checked = state.awake;
+    updateWakeNote();
     panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 });
@@ -2459,6 +2528,13 @@ $('#live-toggle').addEventListener('change', e => {
   }
 });
 
+$('#awake-toggle').addEventListener('change', e => {
+  state.awake = e.target.checked;
+  saveState();
+  refreshWake();
+  updateWakeNote();
+});
+
 function loadMoreLive() {
   if (!state.live || state.view !== 'explore' || state.query.trim() || liveBusy) return;
   fetchLiveRandom(12);
@@ -2499,7 +2575,7 @@ dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 const cookDlg = $('#cook-modal');
 cookDlg.addEventListener('close', () => {
   stopCookTimer();
-  releaseWakeLock();
+  refreshWake();
   cookState.id = null;
 });
 cookDlg.addEventListener('click', e => { if (e.target === cookDlg) cookDlg.close(); });
@@ -2577,12 +2653,15 @@ function init() {
   searchEl.value = state.query;
   $('#live-toggle').checked = state.live;
   $('#only-can-make').checked = state.onlyCanMake;
+  $('#awake-toggle').checked = state.awake;
 
   applyTheme();
   setupInfiniteExplore();
   syncCuisineOptions();
   syncFilterInputs();
   renderView();
+  refreshWake();
+  updateWakeNote();
 
   if (state.live && !liveRecipes.length) {
     const q = state.query.trim();
