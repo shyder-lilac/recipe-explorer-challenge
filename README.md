@@ -11,7 +11,7 @@ Open `index.html` in any modern browser (double-click works). Everything is stor
 - **35 curated recipes** across 12 cuisines, each with ingredients, steps, nutrition estimates, diets and allergens.
 - **Settings** - open it from the header to choose a light, dark or system theme, toggle live recipes, and keep the screen awake.
 - **Screen awake** - on by default, Savora asks the browser to keep phones and tablets from dimming or locking while the page is visible. It re-acquires after tab switches; turning it off restores normal sleep behavior.
-- **Taste profile** - open it from the header to set favourite cuisines, diet, allergens, max cook time, skill level, and five flavour sliders. Allergies and diets are hard filters; the rest shapes ranking.
+- **Taste profile** - open it from the header to set favourite cuisines, diet, allergens, max cook time, skill level, and five flavour sliders. Allergies and diets are hard filters; the rest shapes ranking. Low sodium is estimated for the built-in recipes.
 - **Ratings** - rate any recipe 1-5 stars. Ratings feed an affinity model that re-ranks cuisines and diet tags, so the "For you" feed improves as you use it.
 - **Pantry mode** - type what you have; recipes are ranked by match percentage, with the missing ingredients listed. Salt, pepper, oil and water are assumed.
 - **Shopping list** - add every ingredient from a recipe in one click. Duplicates merge (quantities and source recipes shown), items can be checked off, and the list copies to the clipboard or exports as `.txt` / `.csv`.
@@ -33,5 +33,6 @@ Open `index.html` in any modern browser (double-click works). Everything is stor
 ## Notes
 
 - Nutrition values are estimates, not lab data.
+- Low sodium is a rough estimate based on the ingredient list and assumes about 600 mg per serving as the cutoff. It covers the built-in recipes only; live imports are excluded because their ingredient data is too inconsistent. Check labels and season to taste if you are limiting sodium for medical reasons.
 - Allergen inference for live imports is heuristic - always check labels if you have a serious allergy.
 - Data lives in `localStorage`. The OpenCode preview opens files on an isolated per-tab origin, so a hard reload there can reset it; opening `index.html` in a regular browser persists normally.

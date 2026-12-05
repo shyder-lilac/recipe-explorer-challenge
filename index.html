@@ -584,7 +584,7 @@ try {
         <div id="flavor-sliders"></div>
       </fieldset>
     </div>
-    <p class="panel-note">Allergies are hard filters: recipes containing anything you avoid are hidden. Diet choices are filters too. Everything stays in this browser.</p>
+    <p class="panel-note">Allergies are hard filters: recipes containing anything you avoid are hidden. Diet choices are filters too. Low sodium is estimated for built-in recipes. Everything stays in this browser.</p>
   </section>
 
   <section class="panel" id="settings-panel" hidden aria-label="Settings">
@@ -1254,7 +1254,7 @@ RECIPES.forEach(r => { r.source = 'local'; r.estimated = false; });
 
 /* ---------- constants + state ---------- */
 const STORAGE_KEY = 'savora.v1';
-const DIETS = ['vegetarian','vegan','gluten-free','dairy-free','high-protein','low-carb'];
+const DIETS = ['vegetarian','vegan','gluten-free','dairy-free','high-protein','low-carb','low-sodium'];
 const ALLERGENS = ['gluten','dairy','eggs','nuts','shellfish','fish','soy','sesame'];
 const FLAVORS = [['spicy','Spicy'],['sweet','Sweet'],['savory','Savory'],['sour','Sour'],['fresh','Fresh']];
 const STAPLE_WORDS = new Set(['salt','pepper','oil','olive','water','black','sea','kosher']);
@@ -1403,6 +1403,88 @@ function courseFor(r) {
   return 'Entree';
 }
 
+/* ---------- low sodium estimate ---------- */
+const SODIUM_FOODS = [
+  { match: /coconut milk/, per: { can: 50 } },
+  { match: /^salt$/, per: { tsp: 2300 } },
+  { match: /soy sauce|tamari/, per: { tsp: 300, tbsp: 900, cup: 14400 } },
+  { match: /fish sauce/, per: { tsp: 470, tbsp: 1400 } },
+  { match: /oyster sauce/, per: { tsp: 200, tbsp: 600 } },
+  { match: /miso/, per: { tsp: 220, tbsp: 650 } },
+  { match: /stock|broth/, per: { cup: 800 } },
+  { match: /bacon/, per: { slice: 190 } },
+  { match: /pancetta|prosciutto|ham/, per: { oz: 350 } },
+  { match: /anchov/, per: { count: 150, fillet: 150 } },
+  { match: /olives/, per: { count: 30, tbsp: 55, cup: 900 } },
+  { match: /capers/, per: { tbsp: 250, cup: 4000 } },
+  { match: /pickles/, per: { count: 200, slice: 100 } },
+  { match: /sauerkraut|kimchi/, per: { tbsp: 50, cup: 800 } },
+  { match: /feta|halloumi/, per: { oz: 350, cup: 1400 } },
+  { match: /parmesan/, per: { tbsp: 100, oz: 450, cup: 1500 } },
+  { match: /cheddar|mozzarella|gruyere|monterey|blue cheese|cotija/, per: { oz: 180, slice: 200, cup: 700 } },
+  { match: /paneer/, per: { oz: 20 } },
+  { match: /ketchup|salsa/, per: { tbsp: 150, cup: 1200 } },
+  { match: /tortilla chips/, per: { cup: 300 } },
+  { match: /breadcrumbs/, per: { cup: 400 } },
+  { match: /bread|baguette|pita|buns|tortilla/, per: { count: 250, slice: 150 } },
+  { match: /butter/, per: { tbsp: 90 } },
+  { match: /doubanjiang|gochujang|curry paste/, per: { tbsp: 450 } },
+  { match: /worcestershire/, per: { tsp: 65, tbsp: 200 } },
+  { match: /sriracha|harissa/, per: { tsp: 50, tbsp: 150 } },
+  { match: /beans|chickpeas/, per: { can: 400 } },
+  { match: /tomato paste|tomato puree|crushed tomatoes|diced tomatoes|fire-roasted tomatoes/, per: { oz: 20, tbsp: 50, cup: 300 } },
+  { match: /milk/, per: { cup: 120 } }
+];
+const LOW_SODIUM_LIMIT = 600;
+const sodiumCache = new Map();
+
+function sodiumAmount(qty = '') {
+  const s = String(qty).toLowerCase();
+  const frac = s.match(/(\d+)\s*\/\s*(\d+)/);
+  if (frac) return Number(frac[1]) / Number(frac[2]);
+  const m = s.match(/(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : 1;
+}
+function sodiumUnit(qty = '') {
+  const s = String(qty).toLowerCase();
+  if (/tbsp|tablespoon/.test(s)) return 'tbsp';
+  if (/tsp|teaspoon/.test(s)) return 'tsp';
+  if (/cup/.test(s)) return 'cup';
+  if (/oz|ounce/.test(s)) return 'oz';
+  if (/slice/.test(s)) return 'slice';
+  if (/can/.test(s)) return 'can';
+  if (/fillet/.test(s)) return 'fillet';
+  return 'count';
+}
+function estimateSodium(r) {
+  if (sodiumCache.has(r.id)) return sodiumCache.get(r.id);
+  let total = 0;
+  for (const ing of ings(r)) {
+    const name = ing.name.toLowerCase();
+    if (/flour/.test(name) && !/breadcrumbs/.test(name)) continue;
+    const row = SODIUM_FOODS.find(x => x.match.test(name));
+    if (!row) continue;
+    const unit = sodiumUnit(ing.qty);
+    const amount = sodiumAmount(ing.qty);
+    const per = row.per[unit] ?? row.per.count ?? row.per.tbsp ?? row.per.cup ?? row.per.tsp ?? 0;
+    total += per * amount;
+  }
+  const mg = Math.round(total / Math.max(1, r.servings || 4));
+  sodiumCache.set(r.id, mg);
+  return mg;
+}
+function isLowSodium(r) {
+  if ((r.diets || []).includes('low-sodium')) return true;
+  // TheMealDB ingredient data is too inconsistent to estimate sodium safely.
+  if (r.source === 'TheMealDB') return false;
+  return estimateSodium(r) <= LOW_SODIUM_LIMIT;
+}
+function dietTags(r) {
+  const tags = (r.diets || []).slice();
+  if (isLowSodium(r) && !tags.includes('low-sodium')) tags.unshift('low-sodium');
+  return tags;
+}
+
 /* ---------- pantry ---------- */
 const STOP_WORDS = new Set(('fresh dried ground chopped minced sliced diced large small medium whole ' +
   'can cans cup cups tbsp tsp oz lb lbs clove cloves of and the to taste optional plus more for ' +
@@ -1454,7 +1536,7 @@ function affinityMap() {
     const w = Number(val) - 3;
     if (!w) continue;
     add('cuisine:' + r.cuisine, w);
-    (r.diets || []).forEach(d => add('diet:' + d, w));
+    dietTags(r).forEach(d => add('diet:' + d, w));
   }
   state.profile.cuisines.forEach(c => add('cuisine:' + c, 2.5));
   return m;
@@ -1465,7 +1547,7 @@ function scoreRecipe(r, aff) {
   let s = 50;
 
   s += (aff['cuisine:' + r.cuisine] || 0) * 3;
-  const dietAff = (r.diets || []).map(d => aff['diet:' + d] || 0);
+  const dietAff = dietTags(r).map(d => aff['diet:' + d] || 0);
   if (dietAff.length) s += (dietAff.reduce((a, b) => a + b, 0) / dietAff.length) * 3;
 
   let fl = 0;
@@ -1491,12 +1573,12 @@ function scoreRecipe(r, aff) {
 
 function passesProfile(r) {
   const p = state.profile;
-  if (p.diets.some(d => !(r.diets || []).includes(d))) return false;
+  if (p.diets.some(d => !dietTags(r).includes(d))) return false;
   if (p.allergens.some(a => (r.allergens || []).includes(a))) return false;
   return true;
 }
 function matchesQuery(r, q) {
-  const hay = [r.name, r.cuisine, r.difficulty, ...(r.diets || []), ...ings(r).map(i => i.name)]
+  const hay = [r.name, r.cuisine, r.difficulty, ...dietTags(r), ...ings(r).map(i => i.name)]
     .join(' ').toLowerCase();
   return q.split(/\s+/).every(w => hay.includes(w));
 }
@@ -1508,7 +1590,7 @@ function applyFilters(list) {
     if (q && !matchesQuery(r, q)) return false;
     if (f.cuisine !== 'all' && r.cuisine !== f.cuisine) return false;
     if (f.course !== 'all' && courseFor(r) !== f.course) return false;
-    if (f.diet !== 'all' && !(r.diets || []).includes(f.diet)) return false;
+    if (f.diet !== 'all' && !dietTags(r).includes(f.diet)) return false;
     if (f.time !== 'any' && r.time > Number(f.time)) return false;
     if (f.difficulty !== 'all' && r.difficulty !== f.difficulty) return false;
     if (state.view === 'pantry' && state.onlyCanMake && state.pantry.length && pantryMatch(r).ratio < 1) return false;
@@ -1543,7 +1625,7 @@ function cardHTML(r, opts = {}) {
   if (ready) badges.push('<span class="badge ready">Ready to cook</span>');
   if (opts.rank) badges.push(`<span class="badge pick">Pick ${opts.rank}</span>`);
 
-  const dietChips = (r.diets || []).slice(0, 3)
+  const dietChips = dietTags(r).slice(0, 3)
     .map(d => `<span class="chip diet">${esc(d.replace(/-/g, ' '))}</span>`).join('');
   const media = r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" onerror="this.remove()">` : '';
 
@@ -2057,7 +2139,7 @@ function openRecipe(id) {
       <div class="nutri-tile"><b>${n.fat}g</b><span>fat</span></div>
     </div>` : '';
 
-  const dietChips = (r.diets || []).map(d => `<span class="chip diet">${esc(d.replace(/-/g, ' '))}</span>`).join('');
+  const dietChips = dietTags(r).map(d => `<span class="chip diet">${esc(d.replace(/-/g, ' '))}</span>`).join('');
   const allergenText = (r.allergens && r.allergens.length) ? `Contains: ${esc(r.allergens.join(', '))}.` : 'No common allergens listed.';
   const sourceNote = r.source === 'TheMealDB'
     ? `Imported live from <a href="https://www.themealdb.com/meal/${esc(String(r.id).replace('live-', ''))}" target="_blank" rel="noopener">TheMealDB</a>. Time, diet and allergen tags are estimated automatically - always check labels if you have allergies.`
